@@ -48,6 +48,8 @@ tr.bn td{background:var(--bad2)}.u{display:inline-block;width:60px;height:7px;ba
 .vl{text-align:center;font-weight:700;margin:6px 0}.vl.ok{color:var(--ok)}.vl.ng{color:var(--bad)}.vl.bg{color:var(--mut)}
 .vr{display:flex;gap:12px;align-items:center;border-radius:12px;padding:10px;margin-top:10px}.vr.ok{background:var(--ok2);border:1px solid var(--ok)}.vr.ng{background:var(--bad2);border:1px solid var(--bad)}.vr.bg{background:var(--warn2);border:1px solid var(--warn)}
 .vr img{width:96px;height:96px;object-fit:cover;border-radius:8px}.vr b{font-size:18px}
+.thumbs{display:flex;gap:6px;overflow:hidden;min-height:56px}.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:8px}
+button.hold{user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;padding:12px 18px}button.hold.on{background:var(--bad);color:#fff}.vl.warn{color:var(--warn)}
 details>summary{cursor:pointer;font-weight:700}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
 button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{color:#fff}
@@ -58,7 +60,7 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
 <body>
 <header><div class="bar">
   <div class="logo">🪑 智椅工坊<small>QR Code 智慧監控 × 組裝流程改良</small></div>
-  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a><a href="sim.html">模擬</a></nav>
+  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a><a href="#/train" data-v="train">訓練</a><a href="sim.html">模擬</a></nav>
   <div class="row" id="ctl">
     <select id="g" aria-label="組別"></select><select id="r" aria-label="場次"></select>
     <button id="lk" class="ghost">🔒</button><span class="mut"><i class="dot"></i>每 3 秒同步</span>
@@ -194,10 +196,10 @@ async function timerView(q){const g=q.group||S.group,st=q.station;let r=q.round|
   <div class="row" style="margin-top:10px"><label class="mut">不良／重工原因 <select id="df"><option value="">無（良品）</option><option>漏裝</option><option>裝錯零件</option><option>鬆動</option><option>刮傷</option><option>其他</option></select></label></div>
   <div id="cam"></div><div id="vbox"><video id="vv" playsinline muted></video></div><p id="vl" class="vl"></p><div id="vres"></div><p id="sts" style="text-align:center;margin:0;color:var(--warn);font-weight:700"></p><p id="hint" class="mut" style="text-align:center;margin:0"></p></div>
   <div class="card np"><details id="vd"><summary>🤖 AI 影像品檢 <span id="vst" class="mut">未設定模型</span></summary>
-  <p class="mut" style="margin:8px 0">貼上本站 Teachable Machine 模型網址。類別命名：<b>OK</b>＝正確、<b>背景</b>＝站上沒有產品、其他名稱（如「漏裝」「裝反」）＝不良原因。按完工時會自動拍照判定，判為不良就自動記為重工。</p>
-  <div class="row"><input id="vmu" placeholder="https://teachablemachine.withgoogle.com/models/xxxx/" style="flex:1;min-width:220px"><button id="vml">載入</button><button id="vmc" class="ghost">清除</button></div>
+  <p class="mut" style="margin:8px 0">預設使用「訓練」頁替本站存的模型；也可以貼 Teachable Machine 網址改用外部模型（留空＝用訓練頁的）。類別：<b>空桌</b>、<b>組裝中</b>、<b>完成OK</b>，其他名稱（如「漏裝」）＝不良原因。完工時會拍照判定，判為不良自動記為重工。</p>
+  <div class="row"><input id="vmu" placeholder="留空＝用訓練頁的模型；或貼 Teachable Machine 網址" style="flex:1;min-width:220px"><button id="vml">載入</button><button id="vmc" class="ghost">清除</button></div>
   <div class="row" style="margin-top:8px"><label class="mut">不良判定門檻 <select id="vth">${[.6,.7,.8,.9].map(v=>`<option value="${v}">${v*100}%</option>`).join("")}</select></label>
-  <label class="mut"><input type="checkbox" id="vau"> 偵測到下一件產品放上來時自動開工（模型需有「背景」類別）</label></div>
+  <label class="mut"><input type="checkbox" id="vau"> 🤖 AI 自動計時：產品放上來自動開工、看到完成自動完工（需要「空桌」「組裝中」「完成」三類）</label></div>
   <p class="mut" id="vsm" style="margin:8px 0 0"></p></details></div>
   <div class="card"><h2>本站最近紀錄</h2><div id="hs" class="mut">載入中…</div></div>`;
   $("#go").onclick=toggle;T.tick=setInterval(()=>{if(T.t0){const s=(Date.now()-T.t0)/1000;$("#clk").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${(s%60).toFixed(1).padStart(4,"0")}`}},100);
@@ -217,62 +219,152 @@ async function refresh(){const{g,st,r}=T;try{const[w,e]=await Promise.all([api(`
   if(!T.t0){const b=$("#go");b.disabled=(!T.root&&T.avail<=0)||!!T.blk||T.rawE;b.textContent=T.blk?"🛑 下游 "+T.blk+" 半成品已達上限":T.rawE?"📦 "+T.rn+" 用完，請補料":b.disabled?"⏳ 等待前站供料":"開始";$("#sts").textContent=b.disabled?b.textContent:""}}catch{}}
 function onScan(txt){const p=new URLSearchParams((txt.split("?")[1]||"").split("#")[0]);
   if(p.get("group")!==T.g||p.get("station")!==T.st){if(Date.now()>(onScan.w||0)){onScan.w=Date.now()+2500;toast("這不是本站的 QR Code")}return}toggle()}
-async function toggle(){if(Date.now()<T.lock||T.busy)return;
+async function toggle(o){o=o&&o.auto?o:{};if(Date.now()<T.lock||T.busy)return;
   if(!T.t0){if((!T.root&&T.avail<=0)||T.blk||T.rawE){beep(200,.3);toast(T.blk?"下游半成品已達上限":T.rawE?"專屬零件已用完":"前站尚未供料，請稍候");return}
-    T.t0=Date.now();T.snap=T.root?0:T.avail;T.lock=Date.now()+3000;beep(784);setTimeout(()=>beep(988),130);const b=$("#go");b.textContent="完工";b.className="act fin";b.disabled=false;return}
-  T.busy=1;const t1=Date.now(),dur=+((t1-T.t0)/1000).toFixed(1),n=T.n+1,d=$("#df").value,pid=`${pre(T.r)}P${String(n).padStart(2,"0")}`;
-  const ai=V.m&&!d?await vJudge():null,ng=ai&&ai.k==="ng"&&ai.p>=S.vth,stt=d?"REWORK:"+d:ng?"REWORK:AI-"+vWhy(ai.c):"COMPLETED";
+    T.t0=Math.max(o.t||Date.now(),T.tEnd||0);T.vWork=0;T.snap=T.root?0:T.avail;T.lock=Date.now()+3000;beep(784);setTimeout(()=>beep(988),130);const b=$("#go");b.textContent="完工";b.className="act fin";b.disabled=false;return}
+  T.busy=1;const t1=Math.max(o.t||Date.now(),T.t0+100),dur=+((t1-T.t0)/1000).toFixed(1),n=T.n+1,d=$("#df").value,pid=`${pre(T.r)}P${String(n).padStart(2,"0")}`;
+  const ai=d?null:o.ai||(V.m?await vJudge():null),ng=ai&&ai.k==="ng"&&ai.p>=S.vth,stt=d?"REWORK:"+d:ng?"REWORK:AI-"+vWhy(ai.c):"COMPLETED";
   if(ng){beep(220,.25);setTimeout(()=>beep(180,.35),280)}else{beep(523);setTimeout(()=>beep(659),130);setTimeout(()=>beep(784),260)}
   try{await api("event","POST",{group_id:T.g,station_id:T.st,product_id:pid,start_time:new Date(T.t0).toISOString(),finish_time:new Date(t1).toISOString(),duration_sec:dur,status:stt,wip_before_start:T.snap,wip_after_finish:n});
     if(ai)vShow(ai,pid,stt);
     const k=fk(T.g,T.r),x=await api(`station_wip?group_id=eq.${k}&station_id=eq.${T.st}&select=id`),body={input_wip:T.sub,output_wip:n,updated_at:new Date().toISOString()};
     x.length?await api(`station_wip?id=eq.${x[0].id}`,"PATCH",body):await api("station_wip","POST",{group_id:k,station_id:T.st,...body});
-    toast(ng?`⚠ AI 判定不良：${vWhy(ai.c)}，已記為重工`:`✓ 已記錄 ${dur} 秒`);T.vArm=0;T.t0=0;T.lock=Date.now()+4000;$("#clk").textContent="00:00.0";$("#df").value="";$("#go").className="act"}
+    toast(ng?`⚠ AI 判定不良：${vWhy(ai.c)}，已記為重工`:`✓ 已記錄 ${dur} 秒`);T.vArm=0;T.tEnd=t1;T.t0=0;T.lock=Date.now()+4000;$("#clk").textContent="00:00.0";$("#df").value="";$("#go").className="act"}
   catch(e){toast("寫入失敗，請再掃一次："+e.message)}T.busy=0;refresh()}
-// ---- AI 影像品檢（Teachable Machine，在手機瀏覽器內辨識，不上傳照片）----
-const V={m:null,url:"",live:0,s:null,hit:0};S.vth??=.7;S.vm??={};
+// ---- AI 影像品檢（在手機瀏覽器內辨識；模型可在「訓練」頁自己訓練，或用 Teachable Machine 網址）----
+const V={m:null,url:"",live:0,s:null};S.vth??=.7;S.vm??={};
 const TMB="https://teachablemachine.withgoogle.com/models/";
 const tmURL=v=>{v=(v||"").trim();if(!v)return"";if(!/^https?:\/\//i.test(v))v=TMB+v;try{const u=new URL(v);if(u.protocol!=="https:")return"";return v.replace(/(model\.json|metadata\.json)?$/,"").replace(/\/?$/,"/")}catch{return""}};
 const tmID=v=>{const u=tmURL(v);return u.startsWith(TMB)?u.slice(TMB.length).replace(/\/$/,""):u};
-const vKind=n=>/^\s*(ok|good|pass|正確|良品|合格)/i.test(n)?"ok":/^\s*(bg|background|背景|空|無|none|empty)/i.test(n)?"bg":"ng";
+// 類別名稱 → 種類：bg 空桌／work 組裝中／ok 完成（良品）／ng 不良（名稱＝原因）
+const vKind=n=>/^\s*(組裝中|組裝|作業中|進行中|work|wip|assembl)/i.test(n)?"work":/^\s*(ok|good|pass|正確|良品|合格|完成|done)/i.test(n)?"ok":/^\s*(bg|background|背景|空|無|none|empty)/i.test(n)?"bg":"ng";
 const vWhy=n=>String(n).replace(/^\s*(ng|不良|錯誤)[\s\-_:：]*/i,"").trim().slice(0,20)||"不良";
-const vTxt=a=>a.k==="ok"?`✅ 正確（${Math.round(a.p*100)}%）`:a.k==="bg"?`⬜ 看不到產品（${Math.round(a.p*100)}%）`:`❌ ${esc(vWhy(a.c))}（${Math.round(a.p*100)}%）`;
-const loadJS=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(Error("無法下載辨識程式庫"));document.head.append(s)});
+const vTxt=a=>a.k==="ok"?`✅ 完成・正確（${Math.round(a.p*100)}%）`:a.k==="bg"?`⬜ 空桌（${Math.round(a.p*100)}%）`:a.k==="work"?`🔧 組裝中（${Math.round(a.p*100)}%）`:`❌ ${esc(vWhy(a.c))}（${Math.round(a.p*100)}%）`;
+const loadJS=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`)&&loadJS[u])return ok();const s=document.createElement("script");s.src=u;s.onload=()=>{loadJS[u]=1;ok()};s.onerror=()=>{s.remove();no(Error("無法下載辨識程式庫，請檢查網路"))};document.head.append(s)});
+const tfLibs=async()=>{if(window.tmImage)return;
+  await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js").catch(()=>loadJS("https://unpkg.com/@tensorflow/tfjs@1.3.1/dist/tf.min.js"));
+  await loadJS("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js").catch(()=>loadJS("https://unpkg.com/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"))};
+// ---- Supabase Storage（照片與模型存在 vision 這個 bucket，每台手機都讀得到）----
+const BK="vision",SBH={apikey:KEY,Authorization:"Bearer "+KEY};
+const stURL=p=>`${SB}/storage/v1/object/public/${BK}/${p}`;
+const stErr=async r=>{let t="";try{const j=await r.json();t=j.message||j.error||""}catch{}return /bucket not found/i.test(t)?"還沒建立 vision 儲存空間，請先在 Supabase 執行 vision_setup.sql":/security|unauthori|denied/i.test(t)||r.status===401||r.status===403?"沒有儲存權限，請先在 Supabase 執行 vision_setup.sql":`${r.status} ${t}`};
+async function stPut(p,body,type){const r=await fetch(`${SB}/storage/v1/object/${BK}/${p}`,{method:"POST",headers:{...SBH,"Content-Type":type,"x-upsert":"true","cache-control":"no-cache"},body});if(!r.ok)throw Error(await stErr(r))}
+async function stList(prefix){let out=[];for(let off=0;;off+=1000){const r=await fetch(`${SB}/storage/v1/object/list/${BK}`,{method:"POST",headers:{...SBH,"Content-Type":"application/json"},body:JSON.stringify({prefix,limit:1000,offset:off,sortBy:{column:"name",order:"asc"}})});
+  if(!r.ok)throw Error(await stErr(r));const a=(await r.json()).filter(x=>x.id&&x.name!==".emptyFolderPlaceholder");out=out.concat(a);if(a.length<1000)return out}}
+async function stDel(paths){for(let i=0;i<paths.length;i+=100){const r=await fetch(`${SB}/storage/v1/object/${BK}`,{method:"DELETE",headers:{...SBH,"Content-Type":"application/json"},body:JSON.stringify({prefixes:paths.slice(i,i+100)})});if(!r.ok)throw Error(await stErr(r))}}
+const stJSON=async p=>{try{const r=await fetch(stURL(p)+"?t="+Date.now());return r.ok?await r.json():null}catch{return null}};
+const modelBase=(g,st)=>stURL(`models/${g}/${st}/`);
+// ---- 計時頁：相機、載入模型 ----
 const vSrc=()=>{const v=document.querySelector("#cam video");return v&&v.readyState>=2?v:$("#vv")&&$("#vv").readyState>=2?$("#vv"):null};
 async function vCam(on){const el=$("#vv");if(!on){if(V.s){V.s.getTracks().forEach(t=>t.stop());V.s=null}if(el)el.style.display="none";return}
   if(V.s||!el)return;try{V.s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});el.srcObject=V.s;el.style.display="block";await el.play()}catch{toast("相機無法啟動，AI 品檢暫停")}}
-async function vLoad(raw){const u=tmURL(raw),st=$("#vst");V.m=null;V.live=0;V.gen=(V.gen||0)+1;$("#vl").textContent="";
+async function vLoad(raw,own){const u=own?raw:tmURL(raw),st=$("#vst");V.m=null;V.live=0;V.gen=(V.gen||0)+1;$("#vl").textContent="";
   if(!u){if(st)st.textContent=raw?"網址格式不正確":"未設定模型（計時照常）";return}
-  st.textContent="載入中…";try{await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js").catch(()=>loadJS("https://unpkg.com/@tensorflow/tfjs@1.3.1/dist/tf.min.js"));await loadJS("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js").catch(()=>loadJS("https://unpkg.com/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"));
-    const m=await tmImage.load(u+"model.json",u+"metadata.json"),L=m.getClassLabels();V.m=m;V.url=u;V.bg=L.some(x=>vKind(x)==="bg");
-    st.textContent="✓ 已啟用";$("#vsm").innerHTML="類別："+L.map(x=>`<b style="color:var(--${vKind(x)==="ok"?"ok":vKind(x)==="bg"?"mut":"bad"})">${esc(x)}</b>`).join("、")+(L.some(x=>vKind(x)==="ok")?"":"　⚠ 沒有 OK 類別，所有結果都會被當成不良")+(V.bg?"":"　（沒有「背景」類別，無法自動開工）");
-    if(S.tmode==="btn")await vCam(1);V.live=1;vLoop(V.gen)}catch(e){V.m=null;st.textContent="載入失敗："+(e.message||e);toast("AI 模型載入失敗，計時照常運作")}}
-async function vPred(){const v=vSrc();if(!V.m||!v)return null;const p=await V.m.predict(v);return p}
-async function vLoop(g){while(V.live&&V.m&&V.gen===g&&$("#vl")){try{if(!T.busy){const p=await vPred();if(p){const t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)};
-    const e=$("#vl");e.className="vl "+a.k;e.innerHTML=(T.t0?"作業中 · ":"")+"AI 即時："+vTxt(a);
-    if(a.k==="bg"&&a.p>.7)T.vArm=1;
-    // 自動辨識下一件：看到產品放上來（非背景）且穩定約 1 秒 → 自動開工
-    if(S.vau&&V.bg&&!T.t0&&T.vArm&&a.k!=="bg"&&a.p>.75&&Date.now()>T.lock){if(++V.hit>=3){V.hit=0;T.vArm=0;toast("🤖 偵測到下一件，自動開工");toggle()}}else V.hit=0}}}catch{}
+  st.textContent="載入中…";try{await tfLibs();const t="?t="+Date.now();
+    const m=await tmImage.load(u+"model.json"+t,u+"metadata.json"+t),L=m.getClassLabels();V.m=m;V.url=u;V.L=L;V.bg=L.some(x=>vKind(x)==="bg");V.work=L.some(x=>vKind(x)==="work");
+    st.textContent=own?"✓ 已啟用（訓練頁的模型）":"✓ 已啟用";const col={ok:"ok",bg:"mut",work:"warn",ng:"bad"};
+    $("#vsm").innerHTML="類別："+L.map(x=>`<b style="color:var(--${col[vKind(x)]})">${esc(x)}</b>`).join("、")+(L.some(x=>vKind(x)==="ok")?"":"　⚠ 沒有「完成／OK」類別，所有結果都會被當成不良")+(V.bg?"":"　（沒有「空桌」類別，無法自動計時）")+(V.bg&&!V.work?"　（沒有「組裝中」類別：只會自動開工，完工請手動按）":"");
+    if(S.tmode==="btn")await vCam(1);V.live=1;V.sk=null;vLoop(V.gen)}
+  catch(e){V.m=null;if(own){st.textContent="此站還沒有訓練好的模型（到上方「訓練」頁建立），計時照常";return}st.textContent="載入失敗："+(e.message||e);toast("AI 模型載入失敗，計時照常運作")}}
+// ---- 自動計時：狀態機＋去抖動 ----
+// 每 0.35 秒看一次畫面。同一個結果「連續出現」好幾次才算數（避免手晃過去、光線閃一下就誤判）。
+//  待機 →（看到空桌）→ 準備好 →（連續看到產品）→ 開工，開始時間往回算到「第一次看到產品」那一刻
+//  作業中 →（看過組裝中之後，連續看到「完成」或「不良」）→ 完工＋品檢，完工時間＝第一次看到完成那一刻
+//  完工後要先看到空桌（產品拿走）才會再開工，避免同一件被算兩次
+const VN={start:3,end:4},VMIN=.6;
+async function vLoop(g){while(V.live&&V.m&&V.gen===g&&$("#vl")){try{const v=vSrc();if(!T.busy&&v){const p=await V.m.predict(v),now=Date.now();
+    const t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)},k=a.p>=VMIN?a.k:"?";
+    if(k===V.sk&&a.c===V.sc){V.sn++;V.sp+=a.p}else{V.sk=k;V.sc=a.c;V.sn=1;V.sp=a.p;V.s0=now}
+    const auto=S.vau&&V.bg,stable=n=>V.sn>=n;let msg="";
+    if(!T.t0){if(k==="bg"&&stable(2))T.vArm=1;
+      if(auto&&T.vArm&&k!=="bg"&&k!=="?"&&stable(VN.start)&&now>T.lock){T.vArm=0;T.vWork=0;toast("🤖 看到產品，自動開工");toggle({auto:1,t:V.s0})}
+      msg=!auto?"":T.vArm?"🟢 準備好：產品放上來就自動開工":"⏳ 請先把成品拿走（要看到空桌才會開始下一件）"}
+    else{if(k==="work"&&stable(2))T.vWork=1;
+      if(auto&&V.work&&T.vWork&&(k==="ok"||k==="ng")&&stable(VN.end)&&now>T.lock){toggle({auto:1,t:V.s0,ai:{c:V.sc,p:V.sp/V.sn,k,img:vSnap(v)}})}
+      msg=k==="bg"&&stable(8)?"⚠ 鏡頭看不到產品，計時仍在進行（做完請按完工）":auto&&V.work?(T.vWork?"🔧 作業中：做好放著約 1.5 秒會自動完工":"🔧 作業中"):"🔧 作業中"}
+    const e=$("#vl");e.className="vl "+(a.k==="work"?"":a.k);e.innerHTML=`AI 即時：${vTxt(a)}${msg?`<br><span class="mut">${msg}</span>`:""}`}}catch{}
   await new Promise(r=>setTimeout(r,350))}}
+function vSnap(v){try{const cv=document.createElement("canvas"),w=v.videoWidth,h=v.videoHeight,z=Math.min(w,h);cv.width=cv.height=192;cv.getContext("2d").drawImage(v,(w-z)/2,(h-z)/2,z,z,0,0,192,192);return cv.toDataURL("image/jpeg",.7)}catch{return""}}
 async function vJudge(){const v=vSrc();if(!v)return null;const acc={};let n=0;
   for(let i=0;i<5;i++){try{(await V.m.predict(v)).forEach(x=>acc[x.className]=(acc[x.className]||0)+x.probability);n++}catch{}await new Promise(r=>setTimeout(r,70))}
-  if(!n)return null;const[c,s]=Object.entries(acc).sort((a,b)=>b[1]-a[1])[0];let img="";
-  try{const cv=document.createElement("canvas"),w=v.videoWidth,h=v.videoHeight,z=Math.min(w,h);cv.width=cv.height=192;cv.getContext("2d").drawImage(v,(w-z)/2,(h-z)/2,z,z,0,0,192,192);img=cv.toDataURL("image/jpeg",.7)}catch{}
-  return{c,p:s/n,k:vKind(c),img}}
-function vShow(a,pid,stt){const ng=stt.startsWith("REWORK:AI"),el=$("#vres");if(!el)return;const cls=ng?"ng":a.k==="bg"?"bg":a.k==="ok"?"ok":"bg";
-  el.innerHTML=`<div class="vr ${cls}">${a.img?`<img src="${a.img}" alt="完工照片">`:""}<div><div class="mut">${esc(pid)} 完工照片 AI 判定</div><b>${vTxt(a)}</b><div class="mut">${ng?"已自動記為重工":a.k==="bg"?"鏡頭沒拍到產品，未判定":a.k==="ng"?"信心不足門檻，暫記良品":"記為良品"}</div>
+  if(!n)return null;const[c,s]=Object.entries(acc).sort((a,b)=>b[1]-a[1])[0];return{c,p:s/n,k:vKind(c),img:vSnap(v)}}
+function vShow(a,pid,stt){const ng=stt.startsWith("REWORK:AI"),el=$("#vres");if(!el)return;const cls=ng?"ng":a.k==="ok"?"ok":"bg";
+  el.innerHTML=`<div class="vr ${cls}">${a.img?`<img src="${a.img}" alt="完工照片">`:""}<div><div class="mut">${esc(pid)} 完工照片 AI 判定</div><b>${vTxt(a)}</b><div class="mut">${ng?"已自動記為重工":a.k==="bg"?"鏡頭沒拍到產品，未判定":a.k==="work"?"看起來還沒完成，暫記良品":a.k==="ng"?"信心不足門檻，暫記良品":"記為良品"}</div>
   <button class="ghost" id="vfx" style="margin-top:6px;padding:4px 10px;font-size:13px">${ng?"AI 誤判，改為良品":"其實是不良，改為重工"}</button></div></div>`;
   $("#vfx").onclick=async()=>{const to=ng?"COMPLETED":"REWORK:人工覆核";try{await api(`event?group_id=eq.${encodeURIComponent(T.g)}&station_id=eq.${encodeURIComponent(T.st)}&product_id=eq.${encodeURIComponent(pid)}`,"PATCH",{status:to});toast("✓ 已更正為 "+(ng?"良品":"重工"));el.innerHTML="";refresh()}catch(e){toast("更正失敗："+e.message)}}}
 function vInit(q){const key=T.g+"-"+T.st,inp=$("#vmu");if(q.vm)S.vm[key]=q.vm;save();inp.value=tmURL(S.vm[key]||"");
   $("#vth").value=S.vth;$("#vth").onchange=e=>{S.vth=+e.target.value;save()};$("#vau").checked=!!S.vau;$("#vau").onchange=e=>{S.vau=e.target.checked;save();T.vArm=0};
-  $("#vml").onclick=()=>{S.vm[key]=inp.value.trim();save();vLoad(S.vm[key])};$("#vmc").onclick=()=>{inp.value="";delete S.vm[key];save();vCam(0);vLoad("")};
-  if(S.vm[key])vLoad(S.vm[key]);else{$("#vst").textContent="未設定模型（計時照常）"}}
+  const def=()=>vLoad(modelBase(T.g,T.st),1);
+  $("#vml").onclick=()=>{S.vm[key]=inp.value.trim();save();S.vm[key]?vLoad(S.vm[key]):def()};$("#vmc").onclick=()=>{inp.value="";delete S.vm[key];save();vCam(0);def()};
+  S.vm[key]?vLoad(S.vm[key]):def()}
+// ---- 訓練頁：選工站 → 開鏡頭 → 按住連拍 → 訓練 → 儲存 ----
+const TDEF=[{id:"empty",name:"空桌"},{id:"work",name:"組裝中"},{id:"ok",name:"完成OK"}];
+const THINT={bg:"工作台上沒有產品：空桌、只有手、工具、零件盒都要拍",work:"正在組裝、還沒做完的樣子（從剛放上來到快做完，各階段都拍）",ok:"這站做好、做對的成品（轉一轉、換位置多拍幾個角度）",ng:"做錯的樣子，真的做一個錯的來拍"};
+let TR={};
+async function trainView(q){const g=S.group,fl=await flows(g,S.round).catch(()=>[]);let sts=stOf(fl);if(!sts.length)sts=Array.from({length:7},(_,i)=>"ST0"+(i+1));
+  let st=q.station||S.tst;if(!sts.includes(st))st=sts[0];S.tst=st;save();const P=`samples/${g}/${st}`;
+  TR={g,st,P,cls:[],up:0,gen:(TR.gen||0)+1,m:null};
+  $("#app").innerHTML=`<div class="card"><h2>🧠 AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁使用</span></h2>
+  <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s=>`<option ${s===st?"selected":""}>${s}</option>`).join("")}</select></label><span id="tinfo" class="mut"></span></div>
+  <ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>每一類「按住連拍」，每類拍 50～100 張，邊拍邊稍微移動產品</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>按「儲存模型」，這站的計時頁就會自動使用</li></ol></div>
+  <div class="card"><video id="tv" playsinline muted style="display:block;width:100%;max-width:260px;margin:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000"></video><p id="tlive" class="vl"></p></div>
+  <div id="tcls"><p class="mut">讀取照片中…</p></div>
+  <div class="card"><div class="row"><input id="tnew" placeholder="新增不良類別，例如：漏裝、裝反" style="flex:1;min-width:180px"><button id="tadd" class="ghost">＋ 新增不良類別</button></div></div>
+  <div class="card"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button></div><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
+  $("#tst").onchange=e=>{location.hash="#/train?station="+e.target.value};
+  try{TR.s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:640},height:{ideal:640}},audio:false});$("#tv").srcObject=TR.s;await $("#tv").play()}catch{toast("相機無法啟動，請允許相機權限（網址要是 https）")}
+  const cj=await stJSON(P+"/classes.json");TR.cls=(cj&&cj.cls||TDEF).map(c=>({...c,files:[],local:[]}));
+  try{const all=await Promise.all(TR.cls.map(c=>stList(`${P}/${c.id}`)));TR.cls.forEach((c,i)=>c.files=all[i].map(x=>`${P}/${c.id}/${x.name}`))}catch(e){$("#tinfo").textContent="⚠ "+e.message}
+  tDraw();
+  $("#tadd").onclick=async()=>{const n=$("#tnew").value.trim();if(!n)return toast("請輸入類別名稱");if(["bg","work","ok"].includes(vKind(n)))return toast("不良類別名稱不要用「空、組裝、完成、OK」開頭");
+    TR.cls.push({id:"ng"+Date.now().toString(36),name:n.slice(0,12),files:[],local:[]});$("#tnew").value="";tDraw();tSaveCls()};
+  $("#ttrain").onclick=tTrain;$("#tsave").onclick=tSave}
+const tSaveCls=()=>stPut(TR.P+"/classes.json",JSON.stringify({cls:TR.cls.map(({id,name})=>({id,name}))}),"application/json").catch(e=>toast("類別儲存失敗："+e.message));
+function tDraw(){const el=$("#tcls");if(!el)return;
+  el.innerHTML=TR.cls.map((c,i)=>{const k=vKind(c.name),n=c.files.length+c.local.length,th=[...c.local.map(x=>x.u).slice(-6).reverse(),...c.files.slice(-Math.max(0,6-c.local.length)).reverse().map(stURL)].slice(0,6);
+    return`<div class="card"><h2><span>${{bg:"⬜",work:"🔧",ok:"✅",ng:"❌"}[k]} ${esc(c.name)}</span><span class="mut" id="tn${i}">${n} 張${n&&n<30?"（建議至少 50）":""}</span></h2>
+    <p class="mut" style="margin:0 0 8px">${THINT[k]}</p><div class="thumbs" id="tth${i}">${th.map(u=>`<img src="${u}" alt="">`).join("")}</div>
+    <div class="row" style="margin-top:8px"><button class="hold" data-c="${i}">📸 按住連拍</button><button class="ghost" data-x="${i}" ${n?"":"disabled"}>清除照片</button>${c.id.startsWith("ng")?`<button class="ghost" data-rm="${i}">刪除類別</button>`:""}</div></div>`}).join("");
+  el.querySelectorAll(".hold").forEach(b=>{const i=+b.dataset.c,go=e=>{e.preventDefault();if(TR.iv)return;b.classList.add("on");b.textContent="📸 連拍中…放開停止";TR.iv=setInterval(()=>tShot(i),125)},
+    end=()=>{if(!TR.iv)return;clearInterval(TR.iv);TR.iv=0;b.classList.remove("on");b.textContent="📸 按住連拍"};
+    b.onpointerdown=go;b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.oncontextmenu=e=>e.preventDefault()});
+  el.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{const c=TR.cls[+b.dataset.x];if(!confirm(`刪除「${c.name}」的 ${c.files.length+c.local.length} 張照片？`))return;
+    try{await stDel([...c.files,...c.local.map(x=>x.p)]);c.files=[];c.local=[];tDraw();toast("✓ 已清除")}catch(e){toast("清除失敗："+e.message)}});
+  el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{const i=+b.dataset.rm,c=TR.cls[i];if(!confirm(`刪除類別「${c.name}」和它的照片？`))return;
+    try{await stDel([...c.files,...c.local.map(x=>x.p)]);TR.cls.splice(i,1);tDraw();tSaveCls()}catch(e){toast("刪除失敗："+e.message)}})}
+function tShot(i){const v=$("#tv"),c=TR.cls[i];if(!v||v.readyState<2||!c)return;const cv=document.createElement("canvas"),w=v.videoWidth,h=v.videoHeight,z=Math.min(w,h);cv.width=cv.height=224;
+  cv.getContext("2d").drawImage(v,(w-z)/2,(h-z)/2,z,z,0,0,224,224);const p=`${TR.P}/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2,6)}.jpg`;
+  cv.toBlob(b=>{if(!b)return;const it={p,u:URL.createObjectURL(b),ok:0};c.local.push(it);const n=c.files.length+c.local.length;const tn=$("#tn"+i);if(tn)tn.textContent=n+" 張";
+    const th=$("#tth"+i);if(th){th.insertAdjacentHTML("afterbegin",`<img src="${it.u}" alt="">`);while(th.children.length>6)th.lastChild.remove()}
+    TR.up++;tInfo();stPut(p,b,"image/jpeg").then(()=>it.ok=1).catch(e=>{if(!TR.warn){TR.warn=1;toast("照片上傳失敗："+e.message)}}).finally(()=>{TR.up--;tInfo()})},"image/jpeg",.85)}
+const tInfo=()=>{const e=$("#tinfo");if(e)e.textContent=TR.up?`☁ 上傳中 ${TR.up} 張…`:"☁ 照片已同步到雲端，其他手機也能接著拍"};
+const tImg=u=>new Promise((ok,no)=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>ok(im);im.onerror=()=>no(Error("照片讀取失敗"));im.src=u});
+async function tTrain(){const use=TR.cls.filter(c=>c.files.length+c.local.length>0),pg=$("#tprog"),btn=$("#ttrain");
+  if(use.length<2)return toast("至少要有 2 個類別有照片");const few=use.filter(c=>c.files.length+c.local.length<10);if(few.length)return toast(`「${few[0].name}」照片太少（至少 10 張）`);
+  if(!use.some(c=>vKind(c.name)==="bg"))toast("提醒：沒有「空桌」照片，計時頁無法自動計時");
+  btn.disabled=1;$("#tsave").disabled=1;TR.live=0;try{pg.textContent="下載 AI 程式庫…";await tfLibs();
+    pg.textContent="準備基礎模型（第一次要下載約 2 MB）…";const m=await tmImage.createTeachable({tfjsVersion:tf.version.tfjs,tmVersion:"2.4.7",packageVersion:tmImage.version,packageName:"@teachablemachine/image",modelName:`${TR.g}-${TR.st}`,imageSize:224,labels:[]},{version:2,alpha:.35});
+    m.setLabels(use.map(c=>c.name));const tot=use.reduce((s,c)=>s+c.files.length+c.local.length,0);let d=0,bad=0;
+    for(let i=0;i<use.length;i++){const us=[...use[i].files.map(stURL),...use[i].local.map(x=>x.u)];
+      for(let j=0;j<us.length;j+=8){await Promise.all(us.slice(j,j+8).map(async u=>{try{await m.addExample(i,await tImg(u))}catch{bad++}d++}));pg.textContent=`讀取照片 ${d}/${tot}${bad?`（${bad} 張失敗略過）`:""}`}}
+    pg.textContent="訓練中…";let last={};await m.train({denseUnits:100,epochs:50,learningRate:.001,batchSize:16},{onEpochEnd:(e,l)=>{last=l;pg.textContent=`訓練中… ${e+1}/50　準確率 ${Math.round((l.acc??l.accuracy??0)*100)}%`}});
+    const va=last.val_acc??last.val_accuracy;TR.m=m;TR.labels=use.map(c=>c.name);
+    pg.innerHTML=`✓ 訓練完成，驗證準確率 <b>${va==null?"--":Math.round(va*100)+"%"}</b>。請在鏡頭前擺擺看（空桌、組裝中、完成、做錯的），確認準了再按「儲存模型」。`;
+    $("#tsave").disabled=0;TR.live=1;tLive(TR.gen)}catch(e){pg.textContent="訓練失敗："+(e.message||e)}btn.disabled=0}
+async function tLive(g){while(TR.live&&TR.m&&TR.gen===g&&$("#tlive")){try{const v=$("#tv");if(v.readyState>=2){const p=await TR.m.predict(v),t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)};
+  $("#tlive").className="vl "+(a.k==="work"?"":a.k);$("#tlive").innerHTML="試看看："+vTxt(a)}}catch{}await new Promise(r=>setTimeout(r,300))}}
+async function tSave(){const b=$("#tsave"),pg=$("#tprog"),base=`models/${TR.g}/${TR.st}/`;b.disabled=1;pg.textContent="儲存中…";
+  try{await TR.m.save(tf.io.withSaveHandler(async a=>{await stPut(base+"weights.bin",new Blob([a.weightData]),"application/octet-stream");
+      await stPut(base+"model.json",JSON.stringify({modelTopology:a.modelTopology,format:a.format,generatedBy:a.generatedBy,convertedBy:a.convertedBy,weightsManifest:[{paths:["weights.bin"],weights:a.weightSpecs}]}),"application/json");
+      await stPut(base+"metadata.json",JSON.stringify({...TR.m.getMetadata(),labels:TR.labels,timeStamp:new Date().toISOString()}),"application/json");
+      return{modelArtifactsInfo:{dateSaved:new Date(),modelTopologyType:"JSON"}}}));
+    pg.innerHTML=`✓ 已儲存！到 <a href="#/timer?group=${TR.g}&station=${TR.st}">${TR.st} 計時頁</a>（或掃桌牌）就會自動載入這個模型。`;toast("✓ 模型已儲存")}catch(e){pg.textContent="儲存失敗："+(e.message||e);b.disabled=0}}
 // ---- 路由 ----
-function stop(){clearInterval(tm);clearInterval(T.tick);vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
-function route(){stop();const[p,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||"")),v=["dashboard","qr","timer"].includes(p)?p:"dashboard";
+function stop(){clearInterval(tm);clearInterval(T.tick);if(TR.s){TR.s.getTracks().forEach(t=>t.stop());TR.s=null}TR.live=0;clearInterval(TR.iv);TR.iv=0;vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
+function route(){stop();const[p,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||"")),v=["dashboard","qr","timer","train"].includes(p)?p:"dashboard";
   if(v!=="timer"){if(q.group&&/^G\d+$/i.test(q.group))S.group=q.group.toUpperCase();if(q.round)S.round=q.round.toUpperCase();save()}
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));$("#ctl").style.display=v==="timer"?"none":"flex";
-  $("#lk").textContent=adm()?"🔓 管理員":"🔒";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():timerView(q)}
+  $("#lk").textContent=adm()?"🔓 管理員":"🔒";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():v==="train"?trainView(q):timerView(q)}
 $("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
 $("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">🧪 第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">🏆 正式實作</option>';
 $("#g").onchange=e=>{S.group=e.target.value;save();route()};$("#r").onchange=e=>{S.round=e.target.value;save();route()};
