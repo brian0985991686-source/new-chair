@@ -44,6 +44,11 @@ tr.bn td{background:var(--bad2)}.u{display:inline-block;width:60px;height:7px;ba
 .act{width:100%;padding:18px;font-size:19px;border-radius:14px}.act.fin{background:var(--bad)}
 #cam{max-width:340px;margin:10px auto;border-radius:12px;overflow:hidden}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw}#toast.on{opacity:1}
+#vbox{position:relative;max-width:340px;margin:10px auto}#vv{width:100%;border-radius:12px;display:none}
+.vl{text-align:center;font-weight:700;margin:6px 0}.vl.ok{color:var(--ok)}.vl.ng{color:var(--bad)}.vl.bg{color:var(--mut)}
+.vr{display:flex;gap:12px;align-items:center;border-radius:12px;padding:10px;margin-top:10px}.vr.ok{background:var(--ok2);border:1px solid var(--ok)}.vr.ng{background:var(--bad2);border:1px solid var(--bad)}.vr.bg{background:var(--warn2);border:1px solid var(--warn)}
+.vr img{width:96px;height:96px;object-fit:cover;border-radius:8px}.vr b{font-size:18px}
+details>summary{cursor:pointer;font-weight:700}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
 button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{color:#fff}
 @media(max-width:560px){.logo small{display:none}nav{order:3;width:100%;justify-content:space-around}}
@@ -53,7 +58,7 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
 <body>
 <header><div class="bar">
   <div class="logo">🪑 智椅工坊<small>QR Code 智慧監控 × 組裝流程改良</small></div>
-  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a></nav>
+  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a><a href="sim.html">模擬</a></nav>
   <div class="row" id="ctl">
     <select id="g" aria-label="組別"></select><select id="r" aria-label="場次"></select>
     <button id="lk" class="ghost">🔒</button><span class="mut"><i class="dot"></i>每 3 秒同步</span>
@@ -63,7 +68,10 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
 <footer>資料僅用於流程改善，作業員不具名、不做個人績效評比。</footer>
 <div id="toast"></div>
 <script>
-const SB="https://iomsrjkrvuzrsluirtdj.supabase.co",KEY="sb_publishable_QmLToEOs4wEEPBnASz0dxg_o0hhtgLO";
+// ================= ★ Supabase 設定：只要改這兩行 ★ =================
+const SB  = "https://iomsrjkrvuzrsluirtdj.supabase.co";https://ydjuacvsvtjdvzspjzta.supabase.co           // ← 換成你的 Project URL
+const KEY = "sb_publishable_QmLToEOs4wEEPBnASz0dxg_o0hhtgLO";sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA      // ← 換成你的 Publishable key
+// =====================================================================
 const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status);return m==="GET"?r.json():null};
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const S=Object.assign({group:"G01",round:"1",cfg:{},watts:60,coef:0.467,thr:1.5,pin:"0000",arch:{},mat:{},tmode:"scan"},JSON.parse(localStorage.ie2||"{}"));
@@ -106,26 +114,35 @@ const f1=(x,u="")=>x==null?"--":x.toFixed(1)+u;
 // ---- 看板 ----
 async function dash(){const g=S.group,r=S.round;
   try{const[ev0,fl,gm]=await Promise.all([api(`event?group_id=eq.${g}&select=*&order=start_time.asc`),flows(g,r),api(`station_wip?group_id=eq.${g}&station_id=eq.GROUP_MODE&select=input_wip`).catch(()=>[])]);const live=gm.length?dec(gm[0].input_wip):null;
-  const ev=ev0.filter(e=>inRound(e,r)),mt=(S.mat[fk(g,r)]??={w:0,c:0}),mkg=mt.w/1000*mt.c,c=calc(ev,fl),kwh=c.wait/3600*S.watts/1000,kg=kwh*S.coef;
+  const ev=ev0.filter(e=>inRound(e,r)),mt=(S.mat[fk(g,r)]??={w:0,c:0}),c=calc(ev,fl),mkg=c.bad*mt.w/1000*mt.c,aiN=ev.filter(e=>/^REWORK:AI/.test(e.status||"")).length,kwh=c.wait/3600*S.watts/1000,kg=kwh*S.coef;
   const k=(v,l,ok,tg)=>`<div class="kpi ${ok==null?"":ok?"good":"bad"}"><b>${v}</b><span>${l}${tg?`｜目標 ${tg}`:""}</span></div>`;
   $("#dv").innerHTML=(c.bn?`<div class="banner">🚨 目前瓶頸：${c.bn}（平均 CT ${f1(c.maxCT,"s")}），限制整條線產出</div>`:"")+
   `<div class="kpis">${k(c.outN+" 組","終點站 "+(c.term||"-")+" 產出")}${k(f1(c.actCT,"s"),"本次生產活動 CT /組",c.actCT==null?null:c.actCT<=133,"≤133s")}${k(f1(c.steady,"s"),"穩態產出間隔 /組")}
-  ${k(f1(c.lb,"%"),"線平衡率",c.lb==null?null:c.lb>=85,"≥85%")}${k(f1(c.util,"%"),"全線稼動率",c.util==null?null:c.util>=65,"≥65%")}${k(f1(c.wait,"s"),"總等待時間")}${k(f1(c.pred,"s"),"下一組預測（3 期移動平均）")}${k(c.bad,"重工／不良筆數")}</div>
+  ${k(f1(c.lb,"%"),"線平衡率",c.lb==null?null:c.lb>=85,"≥85%")}${k(f1(c.util,"%"),"全線稼動率",c.util==null?null:c.util>=65,"≥65%")}${k(f1(c.wait,"s"),"總等待時間")}${k(f1(c.pred,"s"),"下一組預測（3 期移動平均）")}${k(c.bad,"重工／不良筆數"+(aiN?`（AI 攔截 ${aiN}）`:""),c.bad?false:null)}</div>
   <div class="card"><h2>工站順序與 WIP <span class="mut">${esc(fk(g,r))}｜${stOf(fl).length||c.ks.length} 站</span></h2><div id="mm" style="overflow-x:auto"></div><div class="flow">${(stOf(fl).length?stOf(fl):c.ks).map((s,i,a)=>{const x=c.st[s],cl=s===c.bn?"bn":x&&x.util<50?"lo":x?"ok":"";
     return`<div class="chip ${cl}">${s}<small>${x?x.n+" 件 · "+f1(x.ct,"s"):"尚無資料"}</small></div>${i<a.length-1?"<span class=mut>›</span>":""}`}).join("")||'<span class="mut">此場次尚無流程，請到「桌牌」頁套用 9 站或 7 站流程。</span>'}</div>
   <p class="mut" style="margin:8px 0 0">🔴 瓶頸（CT 最大）　🟡 稼動率低於 50%（缺料等待）　🟢 流暢</p></div>
   <div class="card"><h2>統計摘要與 CT 分析</h2><div class="tw"><table><tr><th>工站<th>件數<th>平均 CT<th>作業總時<th>平均等待<th>等待總時<th>稼動率<th>異常 (>${S.thr}×)</tr>
   ${c.ks.map(s=>{const x=c.st[s];return`<tr class="${s===c.bn?"bn":""}"><td>${s}${s===c.bn?'<span class="tag">瓶頸</span>':""}<td>${x.n}<td>${f1(x.ct)}<td>${f1(x.run)}<td>${f1(x.wait/x.n)}<td>${f1(x.wait)}<td><span class="u"><i style="width:${x.util}%"></i></span>${f1(x.util,"%")}<td>${x.alerts||"-"}</tr>`}).join("")||'<tr><td colspan=8 class="mut">尚無完工紀錄</tr>'}
   ${c.ks.length?`<tr><td><b>全線</b><td>${c.ks.reduce((s,k)=>s+c.st[k].n,0)}<td>Σ ${f1(c.sumCT)}<td>${f1(c.run)}<td><td>${f1(c.wait)}<td>${f1(c.util,"%")}<td></tr>`:""}</table></div></div>
-  <div class="card"><h2>減碳估算（閒置耗電）</h2><div class="row"><label class="mut">每站閒置功率 <input id="w" type="number" min="0" value="${S.watts}" style="width:76px"> W</label>
+  <div class="card"><h2>碳排估算（不良品材料＋閒置耗電）</h2><div class="row"><label class="mut">每站閒置功率 <input id="w" type="number" min="0" value="${S.watts}" style="width:76px"> W</label>
   <label class="mut">電力排碳係數 <select id="co">${[[.467,"公用售電業 0.467"],[.466,"產業 0.466"],[.471,"民生住宅 0.471"]].map(([v,l])=>`<option value="${v}" ${v==S.coef?"selected":""}>${l}</option>`).join("")}</select> kgCO₂e/kWh</label>
-  <label class="mut">重工／報廢重量 <input id="mw" type="number" min="0" value="${mt.w}" style="width:80px"> g</label><label class="mut">材料係數 <input id="mc" type="number" step=".01" min="0" value="${mt.c}" style="width:80px"> kgCO₂e/kg</label><label class="mut">異常門檻 <input id="th" type="number" step=".1" min="1" value="${S.thr}" style="width:64px"> × 平均 CT</label></div>
-  <p style="margin:10px 0 0">等待 ${f1(c.wait,"s")} → <b>${kwh.toFixed(4)} kWh</b> → <b>${(kg*1000).toFixed(2)} gCO₂e</b> ＋ 材料 <b>${(mkg*1000).toFixed(2)} gCO₂e</b> ＝ <b>${((kg+mkg)*1000).toFixed(2)} gCO₂e</b>　<span class="mut">（電力係數：能源署 114 年度公告；材料係數請查環境部碳足跡資料集後填入，未填視為 0）</span></p></div>
+  <label class="mut">每件不良品材料重量 <input id="mw" type="number" min="0" value="${mt.w}" style="width:80px"> g</label><label class="mut">材料係數 <input id="mc" type="number" step=".01" min="0" value="${mt.c}" style="width:80px"> kgCO₂e/kg</label><label class="mut">異常門檻 <input id="th" type="number" step=".1" min="1" value="${S.thr}" style="width:64px"> × 平均 CT</label></div>
+  <p style="margin:10px 0 0">等待 ${f1(c.wait,"s")} → <b>${kwh.toFixed(4)} kWh</b> → <b>${(kg*1000).toFixed(2)} gCO₂e</b> ＋ 不良 ${c.bad} 件 × ${mt.w} g × ${mt.c} → <b>${(mkg*1000).toFixed(2)} gCO₂e</b> ＝ <b>${((kg+mkg)*1000).toFixed(2)} gCO₂e</b>　<span class="mut">（電力係數：能源署 114 年度公告；材料係數請查環境部碳足跡資料集後填入，未填視為 0）</span></p></div>
   <div class="card"><h2>事件紀錄（最近 15 筆）<button id="csv" class="ghost np" ${ev0.length?"":"disabled"}>⬇ 下載 CSV</button></h2><div class="tw"><table><tr><th>產品<th>工站<th>開始<th>秒數<th>WIP 前→後<th>狀態</tr>
   ${ev.slice(-15).reverse().map(e=>`<tr><td>${esc(e.product_id)}<td>${esc(e.station_id)}<td>${new Date(e.start_time).toLocaleTimeString()}<td>${f1(+e.duration_sec)}<td>${e.wip_before_start??"-"}→${e.wip_after_finish??"-"}<td>${esc(e.status)}</tr>`).join("")||'<tr><td colspan=6 class="mut">尚無紀錄</tr>'}</table></div></div>
   ${adm()?`<div class="card"><h2>管理員 <span class="mut">目前全組實作場次：${live?lab(live):"未設定"}</span></h2><div class="row"><select id="lm">${rop(live||r)}</select><button id="sw">切換全組場次</button><button id="ar" class="ghost">封存「${lab(r)}」成績</button><button id="cl" class="ghost">清除本場次事件</button><button id="pn" class="ghost">變更 PIN</button></div></div>`:""}
   <div class="card"><h2>歷史場次與成績 <span class="mut">${g}</span></h2><div class="tw"><table><tr><th>場次<th>封存日<th>產出<th>活動 CT<th>線平衡<th>稼動率<th>等待<th>gCO₂e<th></tr>
   ${Object.entries(S.arch).filter(([k])=>k.startsWith(g+"-")).map(([k,a])=>`<tr><td>${k}<td>${new Date(a.t).toLocaleDateString()}<td>${a.n}<td>${f1(a.ct,"s")}<td>${f1(a.lb,"%")}<td>${f1(a.u,"%")}<td>${f1(a.w,"s")}<td>${(a.kg*1000).toFixed(1)}<td>${adm()?`<button class="ghost" data-d="${k}">✕</button>`:""}</tr>`).join("")||'<tr><td colspan=9 class="mut">尚無封存（管理員可封存目前場次成績，改良前後可並排比較）</tr>'}</table></div></div>`;
+  $("#dv").insertAdjacentHTML("beforeend",'<div id="simc"></div>');
+  api(`sim_result?group_id=eq.${g}&select=created_at,scenario,rec_edge,rec_buffer,th_per_hr,wip,ft_sec,co2_saved_per_chair_kg&order=created_at.desc&limit=1`).then(x=>{const el=$("#simc");if(!x.length||!el)return;const s=x[0];
+  el.innerHTML=`<div class="card"><h2>數位孿生建議 <span class="mut">${new Date(s.created_at).toLocaleString()}｜${esc(s.scenario)}</span></h2><div class="kpis">
+  <div class="kpi"><b>${s.rec_buffer??"--"} 個</b><span>建議半成品 ${esc(s.rec_edge||"")}</span></div>
+  <div class="kpi"><b>${(+s.th_per_hr).toFixed(1)}</b><span>模擬產出 套/小時</span></div>
+  <div class="kpi"><b>${(+s.wip).toFixed(2)} 套</b><span>模擬平均 WIP</span></div>
+  <div class="kpi"><b>${(+s.ft_sec).toFixed(0)} s</b><span>模擬流程時間 FT</span></div>
+  ${s.co2_saved_per_chair_kg!=null?`<div class="kpi good"><b>${(s.co2_saved_per_chair_kg*1000).toFixed(0)} g</b><span>AI 影像辨識每套減碳</span></div>`:""}</div>
+  <a class="btn" href="sim.html">開啟模擬工廠</a></div>`}).catch(()=>{});
   (()=>{const ss=stOf(fl);if(!ss.length)return;let m="graph LR\n";ss.forEach(s=>{const x=c.st[s];m+=`${s}["${s}<br/>${x?x.n+" 件 "+f1(x.ct,"s"):"—"}"]\nclass ${s} ${s===c.bn?"cb":x&&x.util<50?"cw":"cg"}\n`});
   fl.forEach(f=>{const n=(f.next_station_id||"").trim();if(n)m+=`${f.station_id.trim()} --> ${n}\n`});m+="classDef cb fill:#2a1214,stroke:#f87171,color:#f87171\nclassDef cw fill:#2b2108,stroke:#fbbf24,color:#fbbf24\nclassDef cg fill:#0f2a1a,stroke:#4ade80,color:#4ade80\n";
   mermaid.render("mm"+Date.now(),m).then(o=>{const e=$("#mm");if(e)e.innerHTML=o.svg}).catch(()=>{})})();
@@ -143,10 +160,10 @@ function dashView(){$("#app").innerHTML='<div id="dv"><p class="mut">載入中�
 async function qrView(){const g=S.group,r=S.round,pk=fk(g,r),fl=await flows(g,r);let sts=stOf(fl);if(!sts.length)sts=Array.from({length:7},(_,i)=>"ST0"+(i+1));
   const cf=(S.cfg[pk]??={}),base=location.href.split("#")[0].split("?")[0];
   $("#app").innerHTML=`<div class="card np"><h2>流程設定 <span class="mut">${pk}</span></h2><div class="row"><button class="ghost" data-p="9">套用 9 站（改良前）</button><button class="ghost" data-p="7">套用 7 站（改良後，表 3）</button><button id="pr">🖨 列印桌牌</button></div>
-  <p class="mut" style="margin-bottom:0">桌牌 QR 會依目前場次產生；各工站可填完工料號與站前初始備料（套），同工站桌牌跨場次可通用。</p></div>${adm()?'<div class="card np"><h2>流程編輯器 <span class="mut">每列＝一條「本站 ➜ 下一站」</span></h2><div id="fr"></div><div class="row"><button class="ghost" id="fa">＋ 新增連線</button><button id="fs">儲存流程</button></div></div>':'<div class="card np mut">🔒 自訂流程需先以右上角鎖頭解鎖管理員</div>'}<div class="grid">
+  <p class="mut" style="margin-bottom:0">桌牌 QR 會依目前場次產生；各工站可填完工料號、站前初始備料（套）與 🤖 影像模型網址（填了就會寫進 QR，手機掃碼後自動載入 AI 品檢），同工站桌牌跨場次可通用。</p></div>${adm()?'<div class="card np"><h2>流程編輯器 <span class="mut">每列＝一條「本站 ➜ 下一站」</span></h2><div id="fr"></div><div class="row"><button class="ghost" id="fa">＋ 新增連線</button><button id="fs">儲存流程</button></div></div>':'<div class="card np mut">🔒 自訂流程需先以右上角鎖頭解鎖管理員</div>'}<div class="grid">
   ${sts.map(s=>{const pd=fl.filter(f=>(f.next_station_id||"").trim()===s).length,c=cf[s]??={};return`<div class="qc"><h3>${g}・${s}</h3><div class="mut">${pd?"接收半成品":"🏁 起始站"}</div><div class="q" id="q_${s}"></div>
-  <input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}">`:""}<a class="btn np" style="margin-top:8px;padding:6px 10px;font-size:13px" href="#/timer?${u(s,pd)}">進入計時</a></div>`}).join("")}</div>`;
-  function u(s,pd){const c=cf[s]??{},p=new URLSearchParams({group:g,station:s,round:r});if(c.part)p.set("part",c.part);if(!pd)p.set("root","1");else{if(+c.sub>0)p.set("sub",c.sub);if(+c.lim>0)p.set("lim",c.lim);if(c.rn){p.set("rn",c.rn);p.set("ri",c.ri||0)}}return p}
+  <input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="🤖 影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}">`:""}<a class="btn np" style="margin-top:8px;padding:6px 10px;font-size:13px" href="#/timer?${u(s,pd)}">進入計時</a></div>`}).join("")}</div>`;
+  function u(s,pd){const c=cf[s]??{},p=new URLSearchParams({group:g,station:s,round:r});if(c.part)p.set("part",c.part);if(c.vm&&tmURL(c.vm))p.set("vm",tmID(c.vm));if(!pd)p.set("root","1");else{if(+c.sub>0)p.set("sub",c.sub);if(+c.lim>0)p.set("lim",c.lim);if(c.rn){p.set("rn",c.rn);p.set("ri",c.ri||0)}}return p}
   const draw=()=>sts.forEach(s=>{const el=$("#q_"+s);el.innerHTML="";const pd=fl.some(f=>(f.next_station_id||"").trim()===s);new QRCode(el,{text:`${base}#/timer?${u(s,pd)}`,width:140,height:140,correctLevel:QRCode.CorrectLevel.M})});draw();
   document.querySelectorAll(".qc input").forEach(i=>i.onchange=()=>{cf[i.dataset.s][i.dataset.k]=i.value.trim();save();draw()});
   $("#pr").onclick=()=>print();
@@ -169,16 +186,22 @@ async function timerView(q){const g=q.group||S.group,st=q.station;let r=q.round|
   <div class="kpis"><div class="kpi"><b id="av">-</b><span>站前可用量（套）</span></div><div class="kpi"><b id="dn">0</b><span>本站累計完工</span></div>${T.rn?`<div class="kpi"><b id="rw">-</b><span>${esc(T.rn)} 剩餘（顆）</span></div>`:""}</div>${root?"":`<div class="card"><label class="mut">🛑 本站半成品 WIP 上限（超過時前站暫停送料） <select id="lm2">${LIMS}</select></label></div>`}
   <div class="card"><div class="row" style="justify-content:center;margin-bottom:6px"><button class="ghost" data-m="scan">📷 掃碼切換</button><button class="ghost" data-m="btn">👆 按鈕切換</button></div><div class="big" id="clk">00:00.0</div><button class="act" id="go">開始</button>
   <div class="row" style="margin-top:10px"><label class="mut">不良／重工原因 <select id="df"><option value="">無（良品）</option><option>漏裝</option><option>裝錯零件</option><option>鬆動</option><option>刮傷</option><option>其他</option></select></label></div>
-  <div id="cam"></div><p id="sts" style="text-align:center;margin:0;color:var(--warn);font-weight:700"></p><p id="hint" class="mut" style="text-align:center;margin:0"></p></div>
+  <div id="cam"></div><div id="vbox"><video id="vv" playsinline muted></video></div><p id="vl" class="vl"></p><div id="vres"></div><p id="sts" style="text-align:center;margin:0;color:var(--warn);font-weight:700"></p><p id="hint" class="mut" style="text-align:center;margin:0"></p></div>
+  <div class="card np"><details id="vd"><summary>🤖 AI 影像品檢 <span id="vst" class="mut">未設定模型</span></summary>
+  <p class="mut" style="margin:8px 0">貼上本站 Teachable Machine 模型網址。類別命名：<b>OK</b>＝正確、<b>背景</b>＝站上沒有產品、其他名稱（如「漏裝」「裝反」）＝不良原因。按完工時會自動拍照判定，判為不良就自動記為重工。</p>
+  <div class="row"><input id="vmu" placeholder="https://teachablemachine.withgoogle.com/models/xxxx/" style="flex:1;min-width:220px"><button id="vml">載入</button><button id="vmc" class="ghost">清除</button></div>
+  <div class="row" style="margin-top:8px"><label class="mut">不良判定門檻 <select id="vth">${[.6,.7,.8,.9].map(v=>`<option value="${v}">${v*100}%</option>`).join("")}</select></label>
+  <label class="mut"><input type="checkbox" id="vau"> 偵測到下一件產品放上來時自動開工（模型需有「背景」類別）</label></div>
+  <p class="mut" id="vsm" style="margin:8px 0 0"></p></details></div>
   <div class="card"><h2>本站最近紀錄</h2><div id="hs" class="mut">載入中…</div></div>`;
   $("#go").onclick=toggle;T.tick=setInterval(()=>{if(T.t0){const s=(Date.now()-T.t0)/1000;$("#clk").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${(s%60).toFixed(1).padStart(4,"0")}`}},100);
   document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
   const ls=$("#lm2");if(ls)ls.onchange=async()=>{try{await upW(fk(T.g,T.r),T.st+"_LIMIT",{input_wip:+ls.value,output_wip:0});toast("✓ 上限已更新");refresh()}catch{toast("更新失敗")}};
-  await setMode(S.tmode);refresh();tm=setInterval(refresh,3000)}
+  await setMode(S.tmode);refresh();tm=setInterval(refresh,3000);vInit(q)}
 async function setMode(m){S.tmode=m;save();document.querySelectorAll("[data-m]").forEach(b=>{const on=b.dataset.m===m;b.style.background=on?"var(--pri)":"transparent";b.style.color=on?"#03211d":"var(--pri)"});
   $("#go").style.display=m==="btn"?"block":"none";$("#cam").style.display=m==="scan"?"block":"none";$("#hint").textContent=m==="scan"?"📷 對準本站桌牌 QR：第一次掃＝開工，再掃＝完工（開工後 3 秒內防誤掃）":"👆 按下方按鈕開工／完工，不需再掃碼";
-  if(T.cam){try{await T.cam.stop()}catch{}T.cam=null}
-  if(m==="scan"){try{T.cam=new Html5Qrcode("cam");await T.cam.start({facingMode:"environment"},{fps:10,qrbox:220},onScan)}catch{toast("相機無法啟動，請改用按鈕模式")}}}
+  if(T.cam){try{await T.cam.stop()}catch{}T.cam=null}vCam(0)
+  if(m==="scan"){try{T.cam=new Html5Qrcode("cam");await T.cam.start({facingMode:"environment"},{fps:10,qrbox:220},onScan)}catch{toast("相機無法啟動，請改用按鈕模式")}}else if(V.m)await vCam(1)}
 async function refresh(){const{g,st,r}=T;try{const[w,e]=await Promise.all([api(`station_wip?group_id=eq.${fk(g,r)}&select=station_id,input_wip,output_wip`),api(`event?group_id=eq.${g}&station_id=eq.${st}&select=*&order=start_time.asc`)]);
   const m={},lm={};w.forEach(x=>{const k=x.station_id.trim();k.endsWith("_LIMIT")?lm[k.slice(0,-6)]=x.input_wip||0:m[k]=x.output_wip||0});const ev=e.filter(x=>inRound(x,r));T.n=ev.length;
   T.avail=T.root?Infinity:Math.min(...T.preds.map(p=>m[p]??0))+T.sub-T.n;
@@ -191,14 +214,55 @@ function onScan(txt){const p=new URLSearchParams((txt.split("?")[1]||"").split("
 async function toggle(){if(Date.now()<T.lock||T.busy)return;
   if(!T.t0){if((!T.root&&T.avail<=0)||T.blk||T.rawE){beep(200,.3);toast(T.blk?"下游半成品已達上限":T.rawE?"專屬零件已用完":"前站尚未供料，請稍候");return}
     T.t0=Date.now();T.snap=T.root?0:T.avail;T.lock=Date.now()+3000;beep(784);setTimeout(()=>beep(988),130);const b=$("#go");b.textContent="完工";b.className="act fin";b.disabled=false;return}
-  T.busy=1;const t1=Date.now(),dur=+((t1-T.t0)/1000).toFixed(1),n=T.n+1,d=$("#df").value;beep(523);setTimeout(()=>beep(659),130);setTimeout(()=>beep(784),260);
-  try{await api("event","POST",{group_id:T.g,station_id:T.st,product_id:`${pre(T.r)}P${String(n).padStart(2,"0")}`,start_time:new Date(T.t0).toISOString(),finish_time:new Date(t1).toISOString(),duration_sec:dur,status:d?"REWORK:"+d:"COMPLETED",wip_before_start:T.snap,wip_after_finish:n});
+  T.busy=1;const t1=Date.now(),dur=+((t1-T.t0)/1000).toFixed(1),n=T.n+1,d=$("#df").value,pid=`${pre(T.r)}P${String(n).padStart(2,"0")}`;
+  const ai=V.m&&!d?await vJudge():null,ng=ai&&ai.k==="ng"&&ai.p>=S.vth,stt=d?"REWORK:"+d:ng?"REWORK:AI-"+vWhy(ai.c):"COMPLETED";
+  if(ng){beep(220,.25);setTimeout(()=>beep(180,.35),280)}else{beep(523);setTimeout(()=>beep(659),130);setTimeout(()=>beep(784),260)}
+  try{await api("event","POST",{group_id:T.g,station_id:T.st,product_id:pid,start_time:new Date(T.t0).toISOString(),finish_time:new Date(t1).toISOString(),duration_sec:dur,status:stt,wip_before_start:T.snap,wip_after_finish:n});
+    if(ai)vShow(ai,pid,stt);
     const k=fk(T.g,T.r),x=await api(`station_wip?group_id=eq.${k}&station_id=eq.${T.st}&select=id`),body={input_wip:T.sub,output_wip:n,updated_at:new Date().toISOString()};
     x.length?await api(`station_wip?id=eq.${x[0].id}`,"PATCH",body):await api("station_wip","POST",{group_id:k,station_id:T.st,...body});
-    toast(`✓ 已記錄 ${dur} 秒`);T.t0=0;T.lock=Date.now()+4000;$("#clk").textContent="00:00.0";$("#df").value="";$("#go").className="act"}
+    toast(ng?`⚠ AI 判定不良：${vWhy(ai.c)}，已記為重工`:`✓ 已記錄 ${dur} 秒`);T.vArm=0;T.t0=0;T.lock=Date.now()+4000;$("#clk").textContent="00:00.0";$("#df").value="";$("#go").className="act"}
   catch(e){toast("寫入失敗，請再掃一次："+e.message)}T.busy=0;refresh()}
+// ---- AI 影像品檢（Teachable Machine，在手機瀏覽器內辨識，不上傳照片）----
+const V={m:null,url:"",live:0,s:null,hit:0};S.vth??=.7;S.vm??={};
+const TMB="https://teachablemachine.withgoogle.com/models/";
+const tmURL=v=>{v=(v||"").trim();if(!v)return"";if(!/^https?:\/\//i.test(v))v=TMB+v;try{const u=new URL(v);if(u.protocol!=="https:")return"";return v.replace(/(model\.json|metadata\.json)?$/,"").replace(/\/?$/,"/")}catch{return""}};
+const tmID=v=>{const u=tmURL(v);return u.startsWith(TMB)?u.slice(TMB.length).replace(/\/$/,""):u};
+const vKind=n=>/^\s*(ok|good|pass|正確|良品|合格)/i.test(n)?"ok":/^\s*(bg|background|背景|空|無|none|empty)/i.test(n)?"bg":"ng";
+const vWhy=n=>String(n).replace(/^\s*(ng|不良|錯誤)[\s\-_:：]*/i,"").trim().slice(0,20)||"不良";
+const vTxt=a=>a.k==="ok"?`✅ 正確（${Math.round(a.p*100)}%）`:a.k==="bg"?`⬜ 看不到產品（${Math.round(a.p*100)}%）`:`❌ ${esc(vWhy(a.c))}（${Math.round(a.p*100)}%）`;
+const loadJS=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(Error("無法下載辨識程式庫"));document.head.append(s)});
+const vSrc=()=>{const v=document.querySelector("#cam video");return v&&v.readyState>=2?v:$("#vv")&&$("#vv").readyState>=2?$("#vv"):null};
+async function vCam(on){const el=$("#vv");if(!on){if(V.s){V.s.getTracks().forEach(t=>t.stop());V.s=null}if(el)el.style.display="none";return}
+  if(V.s||!el)return;try{V.s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});el.srcObject=V.s;el.style.display="block";await el.play()}catch{toast("相機無法啟動，AI 品檢暫停")}}
+async function vLoad(raw){const u=tmURL(raw),st=$("#vst");V.m=null;V.live=0;V.gen=(V.gen||0)+1;$("#vl").textContent="";
+  if(!u){if(st)st.textContent=raw?"網址格式不正確":"未設定模型（計時照常）";return}
+  st.textContent="載入中…";try{await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js");await loadJS("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js");
+    const m=await tmImage.load(u+"model.json",u+"metadata.json"),L=m.getClassLabels();V.m=m;V.url=u;V.bg=L.some(x=>vKind(x)==="bg");
+    st.textContent="✓ 已啟用";$("#vsm").innerHTML="類別："+L.map(x=>`<b style="color:var(--${vKind(x)==="ok"?"ok":vKind(x)==="bg"?"mut":"bad"})">${esc(x)}</b>`).join("、")+(L.some(x=>vKind(x)==="ok")?"":"　⚠ 沒有 OK 類別，所有結果都會被當成不良")+(V.bg?"":"　（沒有「背景」類別，無法自動開工）");
+    if(S.tmode==="btn")await vCam(1);V.live=1;vLoop(V.gen)}catch(e){V.m=null;st.textContent="載入失敗："+(e.message||e);toast("AI 模型載入失敗，計時照常運作")}}
+async function vPred(){const v=vSrc();if(!V.m||!v)return null;const p=await V.m.predict(v);return p}
+async function vLoop(g){while(V.live&&V.m&&V.gen===g&&$("#vl")){try{if(!T.busy){const p=await vPred();if(p){const t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)};
+    const e=$("#vl");e.className="vl "+a.k;e.innerHTML=(T.t0?"作業中 · ":"")+"AI 即時："+vTxt(a);
+    if(a.k==="bg"&&a.p>.7)T.vArm=1;
+    // 自動辨識下一件：看到產品放上來（非背景）且穩定約 1 秒 → 自動開工
+    if(S.vau&&V.bg&&!T.t0&&T.vArm&&a.k!=="bg"&&a.p>.75&&Date.now()>T.lock){if(++V.hit>=3){V.hit=0;T.vArm=0;toast("🤖 偵測到下一件，自動開工");toggle()}}else V.hit=0}}}catch{}
+  await new Promise(r=>setTimeout(r,350))}}
+async function vJudge(){const v=vSrc();if(!v)return null;const acc={};let n=0;
+  for(let i=0;i<5;i++){try{(await V.m.predict(v)).forEach(x=>acc[x.className]=(acc[x.className]||0)+x.probability);n++}catch{}await new Promise(r=>setTimeout(r,70))}
+  if(!n)return null;const[c,s]=Object.entries(acc).sort((a,b)=>b[1]-a[1])[0];let img="";
+  try{const cv=document.createElement("canvas"),w=v.videoWidth,h=v.videoHeight,z=Math.min(w,h);cv.width=cv.height=192;cv.getContext("2d").drawImage(v,(w-z)/2,(h-z)/2,z,z,0,0,192,192);img=cv.toDataURL("image/jpeg",.7)}catch{}
+  return{c,p:s/n,k:vKind(c),img}}
+function vShow(a,pid,stt){const ng=stt.startsWith("REWORK:AI"),el=$("#vres");if(!el)return;const cls=ng?"ng":a.k==="bg"?"bg":a.k==="ok"?"ok":"bg";
+  el.innerHTML=`<div class="vr ${cls}">${a.img?`<img src="${a.img}" alt="完工照片">`:""}<div><div class="mut">${esc(pid)} 完工照片 AI 判定</div><b>${vTxt(a)}</b><div class="mut">${ng?"已自動記為重工":a.k==="bg"?"鏡頭沒拍到產品，未判定":a.k==="ng"?"信心不足門檻，暫記良品":"記為良品"}</div>
+  <button class="ghost" id="vfx" style="margin-top:6px;padding:4px 10px;font-size:13px">${ng?"AI 誤判，改為良品":"其實是不良，改為重工"}</button></div></div>`;
+  $("#vfx").onclick=async()=>{const to=ng?"COMPLETED":"REWORK:人工覆核";try{await api(`event?group_id=eq.${encodeURIComponent(T.g)}&station_id=eq.${encodeURIComponent(T.st)}&product_id=eq.${encodeURIComponent(pid)}`,"PATCH",{status:to});toast("✓ 已更正為 "+(ng?"良品":"重工"));el.innerHTML="";refresh()}catch(e){toast("更正失敗："+e.message)}}}
+function vInit(q){const key=T.g+"-"+T.st,inp=$("#vmu");if(q.vm)S.vm[key]=q.vm;save();inp.value=tmURL(S.vm[key]||"");
+  $("#vth").value=S.vth;$("#vth").onchange=e=>{S.vth=+e.target.value;save()};$("#vau").checked=!!S.vau;$("#vau").onchange=e=>{S.vau=e.target.checked;save();T.vArm=0};
+  $("#vml").onclick=()=>{S.vm[key]=inp.value.trim();save();vLoad(S.vm[key])};$("#vmc").onclick=()=>{inp.value="";delete S.vm[key];save();vCam(0);vLoad("")};
+  if(S.vm[key])vLoad(S.vm[key]);else{$("#vst").textContent="未設定模型（計時照常）"}}
 // ---- 路由 ----
-function stop(){clearInterval(tm);clearInterval(T.tick);if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
+function stop(){clearInterval(tm);clearInterval(T.tick);vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
 function route(){stop();const[p,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||"")),v=["dashboard","qr","timer"].includes(p)?p:"dashboard";
   if(v!=="timer"){if(q.group&&/^G\d+$/i.test(q.group))S.group=q.group.toUpperCase();if(q.round)S.round=q.round.toUpperCase();save()}
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));$("#ctl").style.display=v==="timer"?"none":"flex";
