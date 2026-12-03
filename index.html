@@ -54,6 +54,7 @@ button.hold{user-select:none;-webkit-user-select:none;touch-action:none;-webkit-
 .tcnt{display:none;position:absolute;left:8px;right:8px;bottom:8px;background:rgba(0,0,0,.7);color:#fff;border-radius:12px;padding:8px;text-align:center;font-weight:800;line-height:1.25}.tcnt.on{display:block}.tcnt .big2{font:800 40px/1.1 ui-monospace,monospace}
 .tside{flex:1;min-width:0}.tbtns{display:grid;gap:10px}.tbtns button.hold{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:68px;font-size:19px;padding:12px 16px;text-align:left}.tbtns button.hold b{font:800 26px ui-monospace,monospace}
 .tbtns button.hold.k-ng{background:#f8a5a5}.tbtns button.hold.k-bg{background:#cbd5d1}.tbtns button.hold.k-work{background:#fcd56b}.tbtns button.hold.on{background:var(--bad);color:#fff;transform:scale(.97)}.ttot{text-align:center;margin-top:10px;font-size:16px}
+.thumbs{flex-wrap:wrap}.th{position:relative;cursor:pointer;display:block}.th i{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font:700 12px/20px system-ui;text-align:center;font-style:normal}.th:hover img{outline:2px solid var(--bad)}
 @media(max-width:700px){.tsw{flex-direction:column;align-items:stretch;gap:10px}.tvw{flex:none;width:min(56vw,260px);margin:auto}.tbtns{grid-template-columns:1fr 1fr;gap:8px}.tbtns button.hold{min-height:58px;font-size:16px;padding:10px 12px}.tbtns button.hold b{font-size:22px}}
 details>summary{cursor:pointer;font-weight:700}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
@@ -68,21 +69,34 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
   <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a><a href="#/train" data-v="train">訓練</a><a href="sim.html">模擬</a></nav>
   <div class="row" id="ctl">
     <select id="g" aria-label="組別"></select><select id="r" aria-label="場次"></select>
-    <button id="lk" class="ghost">🔒</button><span class="mut"><i class="dot"></i>每 3 秒同步</span>
+    <button id="lk" class="ghost" title="帳號">👤</button><span class="mut"><i class="dot"></i>每 3 秒同步</span>
   </div>
 </div></header>
 <main id="app"></main>
-<footer>資料僅用於流程改善，作業員不具名、不做個人績效評比。</footer>
+<footer>資料僅用於流程改善，作業員不具名、不做個人績效評比。<br>版本 v2026-12-04 01:50（帳號登入＋流程分享碼）</footer>
 <div id="toast"></div>
 <script>
 // ================= ★ Supabase 設定：只要改這兩行 ★ =================
 const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
 const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
 // =====================================================================
-const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status);return m==="GET"?r.json():null};
+// ---- 帳號（Supabase Auth：Email＋密碼）。登入後每個帳號只看得到自己的資料 ----
+const AU={s:JSON.parse(localStorage.ie2auth||"null")};
+const auSave=s=>{AU.s=s;s?localStorage.ie2auth=JSON.stringify(s):localStorage.removeItem("ie2auth")};
+const auFrom=j=>({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:j.user&&j.user.email,uid:j.user&&j.user.id});
+const auMsg=j=>{const m=String(j.msg||j.error_description||j.message||j.error||"");return /invalid login|invalid_credentials|invalid_grant/i.test(m+(j.error_code||""))?"帳號或密碼錯誤":/already registered|already exists|user_already/i.test(m)?"這個 Email 已經註冊過了，請直接登入":/not confirmed/i.test(m)?"這個帳號還沒驗證 Email：請到 Supabase 關閉「Confirm email」，或去信箱點驗證連結":/password/i.test(m)?"密碼至少要 6 個字":/rate limit/i.test(m)?"太頻繁了，請等一分鐘再試":/signups? not allowed|disabled/i.test(m)?"Supabase 後台關閉了註冊，請到 Authentication 打開":/email/i.test(m)&&/invalid/i.test(m)?"Email 格式不正確":m||"失敗，請再試一次"};
+async function auPost(path,body,t){const r=await fetch(`${SB}/auth/v1/${path}`,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json",...(t?{Authorization:"Bearer "+t}:{})},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch{}if(!r.ok)throw Object.assign(Error(auMsg(j)),{auth:r.status>=400&&r.status<500});return j}
+async function tok(){const s=AU.s;if(!s)return null;if(Date.now()<s.exp-60000)return s.at;
+  return tok.p??=auPost("token?grant_type=refresh_token",{refresh_token:s.rt}).then(j=>{const n=auFrom(j);auSave(n);return n.at}).catch(e=>{if(e.auth){auSave(null);toast("登入已過期，請重新登入");route()}return s.at}).finally(()=>tok.p=null)}
+const hdr=async()=>{const t=await tok();return{apikey:KEY,Authorization:"Bearer "+(t||KEY)}};
+const api=async(p,m="GET",b,pref)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{...await hdr(),"Content-Type":"application/json",Prefer:pref||"return=minimal"},body:b&&JSON.stringify(b)});if(r.status===401&&AU.s){auSave(null);route()}if(!r.ok){let t="";try{t=(await r.json()).message||""}catch{}throw Error(/does not exist|schema cache|column/i.test(t)?"資料庫還沒更新，請先執行 auth_setup.sql":r.status+" "+t)}return m==="GET"?r.json():null};
+const rpc=async(fn,b={})=>{const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:"POST",headers:{...await hdr(),"Content-Type":"application/json"},body:JSON.stringify(b)});let j=null;try{j=await r.json()}catch{}if(!r.ok)throw Error(j&&/could not find|does not exist/i.test(j.message||"")?"資料庫還沒更新，請先執行 auth_setup.sql":(j&&j.message)||r.status);return j};
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const S=Object.assign({group:"G01",round:"1",cfg:{},watts:60,coef:0.467,thr:1.5,pin:"0000",arch:{},mat:{},tmode:"scan"},JSON.parse(localStorage.ie2||"{}"));
-const save=()=>localStorage.ie2=JSON.stringify(S);
+const S=Object.assign({group:"G01",round:"1",cfg:{},watts:60,coef:0.467,thr:1.5,arch:{},mat:{},tmode:"scan"},JSON.parse(localStorage.ie2||"{}"));
+const SYNC=["cfg","arch","mat","watts","coef","thr","vm","vth","vau"];
+const save=()=>{localStorage.ie2=JSON.stringify(S);if(AU.s&&AU.ready){clearTimeout(save.t);save.t=setTimeout(pushSet,1500)}};
+const pushSet=()=>AU.s&&api("user_settings?on_conflict=owner","POST",{owner:AU.s.uid,data:Object.fromEntries(SYNC.map(k=>[k,S[k]])),updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal").catch(()=>{});
+async function pullSet(){AU.ready=0;try{const x=await api("user_settings?select=data");if(x.length&&x[0].data){Object.assign(S,x[0].data);localStorage.ie2=JSON.stringify(S)}else{AU.ready=1;pushSet()}}catch{}AU.ready=1}
 let tm,T={};
 const toast=t=>{const e=$("#toast");e.textContent=t;e.className="on";clearTimeout(toast.t);toast.t=setTimeout(()=>e.className="",2600)};
 const beep=(f,d=.12)=>{try{const c=beep.c??=new AudioContext(),o=c.createOscillator();o.frequency.value=f;o.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch{}};
@@ -96,7 +110,7 @@ const mmd=()=>need("mermaid").then(()=>{if(!mmd.i){mermaid.initialize({startOnLo
 const enc=r=>r==="OFFICIAL"?1:100+ +r,dec=n=>n===1?"OFFICIAL":n>100&&n<=110?String(n-100):null,lab=r=>r==="OFFICIAL"?"🏆 正式實作":"🧪 第 "+r+" 次測試";
 const rop=v=>Array.from({length:10},(_,i)=>`<option value="${i+1}" ${v==i+1?"selected":""}>${lab(String(i+1))}</option>`).join("")+`<option value="OFFICIAL" ${v==="OFFICIAL"?"selected":""}>${lab("OFFICIAL")}</option>`;
 const LIMS='<option value="0">無限制 ∞</option>'+[1,2,3,4,5,6,8,10].map(v=>`<option>${v}</option>`).join("");
-let adT=+sessionStorage.adT||0;const adm=()=>Date.now()<adT;
+const adm=()=>!!AU.s;
 const upW=async(g,st,b)=>{const x=await api(`station_wip?group_id=eq.${g}&station_id=eq.${st}&select=id`),d={...b,updated_at:new Date().toISOString()};x.length?await api(`station_wip?id=eq.${x[0].id}`,"PATCH",d):await api("station_wip","POST",{group_id:g,station_id:st,...d})};
 // ---- 場次 / 流程規則（與原系統相同）----
 const fk=(g,r)=>r==="OFFICIAL"?g+"-OFFICIAL":`${g}-T${r}`;
@@ -144,7 +158,7 @@ async function dash(){const g=S.group,r=S.round;
   <p style="margin:10px 0 0">等待 ${f1(c.wait,"s")} → <b>${kwh.toFixed(4)} kWh</b> → <b>${(kg*1000).toFixed(2)} gCO₂e</b> ＋ 不良 ${c.bad} 件 × ${mt.w} g × ${mt.c} → <b>${(mkg*1000).toFixed(2)} gCO₂e</b> ＝ <b>${((kg+mkg)*1000).toFixed(2)} gCO₂e</b>　<span class="mut">（電力係數：能源署 114 年度公告；材料係數請查環境部碳足跡資料集後填入，未填視為 0）</span></p></div>
   <div class="card"><h2>事件紀錄（最近 15 筆）<button id="csv" class="ghost np" ${ev0.length?"":"disabled"}>⬇ 下載 CSV</button></h2><div class="tw"><table><tr><th>產品<th>工站<th>開始<th>秒數<th>WIP 前→後<th>狀態</tr>
   ${ev.slice(-15).reverse().map(e=>`<tr><td>${esc(e.product_id)}<td>${esc(e.station_id)}<td>${new Date(e.start_time).toLocaleTimeString()}<td>${f1(+e.duration_sec)}<td>${e.wip_before_start??"-"}→${e.wip_after_finish??"-"}<td>${esc(e.status)}</tr>`).join("")||'<tr><td colspan=6 class="mut">尚無紀錄</tr>'}</table></div></div>
-  ${adm()?`<div class="card"><h2>管理員 <span class="mut">目前全組實作場次：${live?lab(live):"未設定"}</span></h2><div class="row"><select id="lm">${rop(live||r)}</select><button id="sw">切換全組場次</button><button id="ar" class="ghost">封存「${lab(r)}」成績</button><button id="cl" class="ghost">清除本場次事件</button><button id="pn" class="ghost">變更 PIN</button></div></div>`:""}
+  ${adm()?`<div class="card"><h2>場次管理 <span class="mut">目前全組實作場次：${live?lab(live):"未設定"}</span></h2><div class="row"><select id="lm">${rop(live||r)}</select><button id="sw">切換全組場次</button><button id="ar" class="ghost">封存「${lab(r)}」成績</button><button id="cl" class="ghost">清除本場次事件</button><button id="lg" class="ghost">📦 匯入登入前的舊資料</button></div></div>`:""}
   <div class="card"><h2>歷史場次與成績 <span class="mut">${g}</span></h2><div class="tw"><table><tr><th>場次<th>封存日<th>產出<th>活動 CT<th>線平衡<th>稼動率<th>等待<th>gCO₂e<th></tr>
   ${Object.entries(S.arch).filter(([k])=>k.startsWith(g+"-")).map(([k,a])=>`<tr><td>${k}<td>${new Date(a.t).toLocaleDateString()}<td>${a.n}<td>${f1(a.ct,"s")}<td>${f1(a.lb,"%")}<td>${f1(a.u,"%")}<td>${f1(a.w,"s")}<td>${(a.kg*1000).toFixed(1)}<td>${adm()?`<button class="ghost" data-d="${k}">✕</button>`:""}</tr>`).join("")||'<tr><td colspan=9 class="mut">尚無封存（管理員可封存目前場次成績，改良前後可並排比較）</tr>'}</table></div></div>`;
   $("#dv").insertAdjacentHTML("beforeend",'<div id="simc"></div>');
@@ -163,7 +177,7 @@ async function dash(){const g=S.group,r=S.round;
   if($("#sw")){$("#sw").onclick=async()=>{const v=$("#lm").value;try{await upW(g,"GROUP_MODE",{input_wip:enc(v),output_wip:304});S.round=v;save();toast("✓ 全組已切換為 "+lab(v));route()}catch{toast("切換失敗")}};
    $("#ar").onclick=()=>{S.arch[fk(g,r)]={t:Date.now(),n:c.outN,ct:c.actCT,lb:c.lb,u:c.util,w:c.wait,b:c.bad,kg:kg+mkg};save();toast("✓ 已封存");rd()};
    $("#cl").onclick=async()=>{if(!confirm(`永久刪除【${g}・${lab(r)}】所有事件紀錄？（建議先下載 CSV）`))return;try{await api(r==="OFFICIAL"?`event?group_id=eq.${g}&product_id=not.ilike.TEST*`:`event?group_id=eq.${g}&product_id=ilike.TEST${r}-*`,"DELETE");await api(`station_wip?group_id=eq.${fk(g,r)}`,"DELETE");toast("✓ 已清除");rd()}catch{toast("清除失敗")}};
-   $("#pn").onclick=()=>{const n=prompt("新的管理員 PIN（至少 4 碼）");if(n&&n.length>=4){S.pin=n;save();toast("✓ PIN 已更新")}}}
+   $("#lg").onclick=async()=>{if(!confirm("把還沒有主人的舊紀錄（加入帳號功能之前上傳的）全部搬到你的帳號？\n只要做一次，搬過去之後別的帳號就看不到。"))return;try{const x=await rpc("claim_legacy_data");toast(`✓ 已搬入：計時 ${x.event} 筆、流程 ${x.flow} 筆、在製品 ${x.wip} 筆、模擬 ${x.sim} 筆`);rd()}catch(e){toast("匯入失敗："+e.message)}}}
   document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{if(confirm("刪除此封存成績？")){delete S.arch[b.dataset.d];save();rd()}});$("#w").onchange=e=>{S.watts=+e.target.value||0;save();rd()};$("#co").onchange=e=>{S.coef=+e.target.value;save();rd()};$("#th").onchange=e=>{S.thr=+e.target.value||1.5;save();rd()};
   $("#csv").onclick=()=>{const h=["id","group_id","product_id","station_id","start_time","finish_time","duration_sec","wip_before_start","wip_after_finish","status"],
     b=new Blob(["\uFEFF"+[h.join(","),...ev0.map(e=>h.map(k=>`"${e[k]??""}"`).join(","))].join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`ie_chair_${g}.csv`;a.click()};
@@ -173,7 +187,7 @@ function dashView(){$("#app").innerHTML='<div id="dv"><p class="mut">載入中�
 async function qrView(){const g=S.group,r=S.round,pk=fk(g,r),fl=await flows(g,r);let sts=stOf(fl);if(!sts.length)sts=Array.from({length:7},(_,i)=>"ST0"+(i+1));
   const cf=(S.cfg[pk]??={}),base=location.href.split("#")[0].split("?")[0];
   $("#app").innerHTML=`<div class="card np"><h2>流程設定 <span class="mut">${pk}</span></h2><div class="row"><button class="ghost" data-p="9">套用 9 站（改良前）</button><button class="ghost" data-p="7">套用 7 站（改良後，表 3）</button><button id="pr">🖨 列印桌牌</button></div>
-  <p class="mut" style="margin-bottom:0">桌牌 QR 會依目前場次產生；各工站可填完工料號、站前初始備料（套）與 🤖 影像模型網址（填了就會寫進 QR，手機掃碼後自動載入 AI 品檢），同工站桌牌跨場次可通用。</p></div>${adm()?'<div class="card np"><h2>流程編輯器 <span class="mut">每列＝一條「本站 ➜ 下一站」</span></h2><div id="fr"></div><div class="row"><button class="ghost" id="fa">＋ 新增連線</button><button id="fs">儲存流程</button></div></div>':'<div class="card np mut">🔒 自訂流程需先以右上角鎖頭解鎖管理員</div>'}<div class="grid">
+  <p class="mut" style="margin-bottom:0">桌牌 QR 會依目前場次產生；各工站可填完工料號、站前初始備料（套）與 🤖 影像模型網址（填了就會寫進 QR，手機掃碼後自動載入 AI 品檢），同工站桌牌跨場次可通用。</p></div>${adm()?'<div class="card np"><h2>流程編輯器 <span class="mut">每列＝一條「本站 ➜ 下一站」</span></h2><div id="fr"></div><div class="row"><button class="ghost" id="fa">＋ 新增連線</button><button id="fs">儲存流程</button><button class="ghost" id="fsh">🔗 分享</button></div><div id="fso"></div><div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><input id="fcode" placeholder="輸入別人給的分享碼" style="text-transform:uppercase;width:170px"><button class="ghost" id="fap">套用分享碼</button></div></div>':""}<div class="grid">
   ${sts.map(s=>{const pd=fl.filter(f=>(f.next_station_id||"").trim()===s).length,c=cf[s]??={};return`<div class="qc"><h3>${g}・${s}</h3><div class="mut">${pd?"接收半成品":"🏁 起始站"}</div><div class="q" id="q_${s}"></div>
   <input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="🤖 影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}">`:""}<a class="btn np" style="margin-top:8px;padding:6px 10px;font-size:13px" href="#/timer?${u(s,pd)}">進入計時</a></div>`}).join("")}</div>`;
   function u(s,pd){const c=cf[s]??{},p=new URLSearchParams({group:g,station:s,round:r});if(c.part)p.set("part",c.part);if(c.vm&&tmURL(c.vm))p.set("vm",tmID(c.vm));if(!pd)p.set("root","1");else{if(+c.sub>0)p.set("sub",c.sub);if(+c.lim>0)p.set("lim",c.lim);if(c.rn){p.set("rn",c.rn);p.set("ri",c.ri||0)}}return p}
@@ -185,6 +199,12 @@ async function qrView(){const g=S.group,r=S.round,pk=fk(g,r),fl=await flows(g,r)
    const dw=()=>{$("#fr").innerHTML=rw.map((x,i)=>`<div class="row" style="margin-bottom:6px"><select data-i="${i}" data-k="s">${op(x.s)}</select>➜<select data-i="${i}" data-k="n">${op(x.n,1)}</select><input data-i="${i}" data-k="nm" placeholder="工站名稱" value="${esc(x.nm)}"><button class="ghost" data-x="${i}">✕</button></div>`).join("")||'<p class="mut">尚無連線，按「新增」或套用預設流程。</p>';
     document.querySelectorAll("#fr [data-k]").forEach(e=>e.onchange=()=>rw[e.dataset.i][e.dataset.k]=e.value);document.querySelectorAll("#fr [data-x]").forEach(b=>b.onclick=()=>{rw.splice(+b.dataset.x,1);dw()})};dw();
    $("#fa").onclick=()=>{rw.push({s:"",n:"",nm:""});dw()};
+   $("#fsh").onclick=async()=>{const ok=rw.filter(x=>x.s);if(!ok.length)return toast("請先設定流程");const data={flow:ok,cfg:S.cfg[pk]||{},from:pk,t:Date.now()},A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+     for(let k=0;k<5;k++){const code=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>A[x%A.length]).join("");try{await api("flow_share","POST",{code,owner:AU.s.uid,data});
+       $("#fso").innerHTML=`<div class="banner" style="background:var(--ok2);color:var(--ink);margin:10px 0 0">分享碼：<b style="font:800 26px ui-monospace,monospace;letter-spacing:3px;color:var(--ok)">${code}</b><br><span class="mut">把這組碼給對方，對方在「桌牌 → 流程編輯器」輸入後按「套用分享碼」，就會套用這份流程（${ok.length} 條連線）和各站設定。</span></div>`;try{await navigator.clipboard.writeText(code);toast("✓ 已複製分享碼")}catch{}return}catch(e){if(!/409|duplicate/i.test(e.message))return toast("分享失敗："+e.message)}}toast("分享失敗，請再按一次")};
+   $("#fap").onclick=async()=>{const code=$("#fcode").value.trim().toUpperCase();if(!code)return toast("請輸入分享碼");try{const d=await rpc("get_flow_share",{p_code:code});if(!d||!d.flow)return toast("找不到這組分享碼");
+     if(!confirm(`套用分享碼 ${code} 的流程（${d.flow.length} 條連線）到【${pk}】？目前的流程會被取代（不影響已記錄的事件）。`))return;
+     await api(`station_flow?group_id=eq.${pk}`,"DELETE");await api("station_flow","POST",d.flow.map(x=>({group_id:pk,station_id:x.s,station_name:x.nm||"",next_station_id:x.n||""})));S.cfg[pk]=Object.assign(S.cfg[pk]||{},d.cfg||{});save();toast("✓ 已套用分享的流程");qrView()}catch(e){toast("套用失敗："+e.message)}};
    $("#fs").onclick=async()=>{const ok=rw.filter(x=>x.s);if(!ok.length)return toast("請至少設定一個工站");try{await api(`station_flow?group_id=eq.${pk}`,"DELETE");await api("station_flow","POST",ok.map(x=>({group_id:pk,station_id:x.s,station_name:x.nm,next_station_id:x.n})));toast("✓ 流程已儲存");qrView()}catch(e){toast("儲存失敗："+e.message)}}}
   document.querySelectorAll("[data-p]").forEach(b=>b.onclick=async()=>{const P=PRESET[b.dataset.p];if(!confirm(`將【${pk}】流程改為 ${b.dataset.p} 站？既有流程會被取代（不影響已記錄的事件）。`))return;
     try{await api(`station_flow?group_id=eq.${pk}`,"DELETE");await api("station_flow","POST",P.n.map((n,i)=>({group_id:pk,station_id:"ST0"+(i+1),station_name:n,next_station_id:P.nx(i)})));toast("✓ 流程已更新");qrView()}catch(e){toast("更新失敗："+e.message)}})}
@@ -250,15 +270,15 @@ const tfLibs=async()=>{if(window.tmImage)return;
   await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js").catch(()=>loadJS("https://unpkg.com/@tensorflow/tfjs@1.3.1/dist/tf.min.js"));
   await loadJS("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js").catch(()=>loadJS("https://unpkg.com/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"))};
 // ---- Supabase Storage（照片與模型存在 vision 這個 bucket，每台手機都讀得到）----
-const BK="vision",SBH={apikey:KEY,Authorization:"Bearer "+KEY};
+const BK="vision",UP=()=>`u/${AU.s?AU.s.uid:"anon"}/`;
 const stURL=p=>`${SB}/storage/v1/object/public/${BK}/${p}`;
-const stErr=async r=>{let t="";try{const j=await r.json();t=j.message||j.error||""}catch{}return /bucket not found/i.test(t)?"還沒建立 vision 儲存空間，請先在 Supabase 執行 vision_setup.sql":/security|unauthori|denied/i.test(t)||r.status===401||r.status===403?"沒有儲存權限，請先在 Supabase 執行 vision_setup.sql":`${r.status} ${t}`};
-async function stPut(p,body,type){const r=await fetch(`${SB}/storage/v1/object/${BK}/${p}`,{method:"POST",headers:{...SBH,"Content-Type":type,"x-upsert":"true","cache-control":"no-cache"},body});if(!r.ok)throw Error(await stErr(r))}
-async function stList(prefix){let out=[];for(let off=0;;off+=1000){const r=await fetch(`${SB}/storage/v1/object/list/${BK}`,{method:"POST",headers:{...SBH,"Content-Type":"application/json"},body:JSON.stringify({prefix,limit:1000,offset:off,sortBy:{column:"name",order:"asc"}})});
+const stErr=async r=>{let t="";try{const j=await r.json();t=j.message||j.error||""}catch{}return /bucket not found/i.test(t)?"還沒建立 vision 儲存空間，請先在 Supabase 執行 vision_setup.sql 和 auth_setup.sql":/security|unauthori|denied/i.test(t)||r.status===401||r.status===403?"沒有儲存權限，請先在 Supabase 執行 auth_setup.sql":`${r.status} ${t}`};
+async function stPut(p,body,type){const r=await fetch(`${SB}/storage/v1/object/${BK}/${p}`,{method:"POST",headers:{...await hdr(),"Content-Type":type,"x-upsert":"true","cache-control":"no-cache"},body});if(!r.ok)throw Error(await stErr(r))}
+async function stList(prefix){let out=[];for(let off=0;;off+=1000){const r=await fetch(`${SB}/storage/v1/object/list/${BK}`,{method:"POST",headers:{...await hdr(),"Content-Type":"application/json"},body:JSON.stringify({prefix,limit:1000,offset:off,sortBy:{column:"name",order:"asc"}})});
   if(!r.ok)throw Error(await stErr(r));const a=(await r.json()).filter(x=>x.id&&x.name!==".emptyFolderPlaceholder");out=out.concat(a);if(a.length<1000)return out}}
-async function stDel(paths){for(let i=0;i<paths.length;i+=100){const r=await fetch(`${SB}/storage/v1/object/${BK}`,{method:"DELETE",headers:{...SBH,"Content-Type":"application/json"},body:JSON.stringify({prefixes:paths.slice(i,i+100)})});if(!r.ok)throw Error(await stErr(r))}}
+async function stDel(paths){for(let i=0;i<paths.length;i+=100){const r=await fetch(`${SB}/storage/v1/object/${BK}`,{method:"DELETE",headers:{...await hdr(),"Content-Type":"application/json"},body:JSON.stringify({prefixes:paths.slice(i,i+100)})});if(!r.ok)throw Error(await stErr(r))}}
 const stJSON=async p=>{try{const r=await fetch(stURL(p)+"?t="+Date.now());return r.ok?await r.json():null}catch{return null}};
-const modelBase=(g,st)=>stURL(`models/${g}/${st}/`);
+const modelBase=(g,st)=>stURL(`${UP()}models/${g}/${st}/`);
 // ---- 計時頁：相機、載入模型 ----
 const vSrc=()=>{const v=document.querySelector("#cam video");return v&&v.readyState>=2?v:$("#vv")&&$("#vv").readyState>=2?$("#vv"):null};
 async function vCam(on){const el=$("#vv");if(!on){if(V.s){V.s.getTracks().forEach(t=>t.stop());V.s=null}if(el)el.style.display="none";return}
@@ -307,7 +327,7 @@ const TDEF=[{id:"empty",name:"空桌"},{id:"work",name:"組裝中"},{id:"ok",nam
 const THINT={bg:"工作台上沒有產品：空桌、只有手、工具、零件盒都要拍",work:"正在組裝、還沒做完的樣子（從剛放上來到快做完，各階段都拍）",ok:"這站做好、做對的成品（轉一轉、換位置多拍幾個角度）",ng:"做錯的樣子，真的做一個錯的來拍"};
 let TR={};
 async function trainView(q){const g=S.group,fl=await flows(g,S.round).catch(()=>[]);let sts=stOf(fl);if(!sts.length)sts=Array.from({length:7},(_,i)=>"ST0"+(i+1));
-  let st=q.station||S.tst;if(!sts.includes(st))st=sts[0];S.tst=st;save();const P=`samples/${g}/${st}`;
+  let st=q.station||S.tst;if(!sts.includes(st))st=sts[0];S.tst=st;save();const P=`${UP()}samples/${g}/${st}`;
   TR={g,st,P,cls:[],up:0,gen:(TR.gen||0)+1,m:null};
   $("#app").innerHTML=`<div class="card"><h2>🧠 AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁使用</span></h2>
   <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s=>`<option ${s===st?"selected":""}>${s}</option>`).join("")}</select></label><span id="tinfo" class="mut"></span></div>
@@ -326,24 +346,28 @@ async function trainView(q){const g=S.group,fl=await flows(g,S.round).catch(()=>
   $("#ttrain").onclick=tTrain;$("#tsave").onclick=tSave}
 const tSaveCls=()=>stPut(TR.P+"/classes.json",JSON.stringify({cls:TR.cls.map(({id,name})=>({id,name}))}),"application/json").catch(e=>toast("類別儲存失敗："+e.message));
 function tDraw(){const el=$("#tcls");if(!el)return;
-  el.innerHTML=TR.cls.map((c,i)=>{const k=vKind(c.name),n=c.files.length+c.local.length,th=[...c.local.map(x=>x.u).slice(-6).reverse(),...c.files.slice(-Math.max(0,6-c.local.length)).reverse().map(stURL)].slice(0,6);
+  el.innerHTML=TR.cls.map((c,i)=>{const k=vKind(c.name),n=c.files.length+c.local.length,th=[...c.files.map(p=>({p,u:stURL(p)})),...c.local].reverse().slice(0,12);
     return`<div class="card"><h2><span>${{bg:"⬜",work:"🔧",ok:"✅",ng:"❌"}[k]} ${esc(c.name)}</span><span class="mut" id="tn${i}">${n} 張${n&&n<30?"（建議至少 50）":""}</span></h2>
-    <p class="mut" style="margin:0 0 8px">${THINT[k]}</p><div class="thumbs" id="tth${i}">${th.map(u=>`<img src="${u}" alt="">`).join("")}</div>
-    <div class="row" style="margin-top:8px"><button class="ghost" data-x="${i}" ${n?"":"disabled"}>清除照片</button>${c.id.startsWith("ng")?`<button class="ghost" data-rm="${i}">刪除類別</button>`:""}</div></div>`}).join("");
+    <p class="mut" style="margin:0 0 8px">${THINT[k]}</p><div class="thumbs" id="tth${i}">${th.map(tTh).join("")}</div>${n>12?`<div class="mut" style="font-size:12px;margin-top:4px">顯示最新 12 張，共 ${n} 張。點照片上的 ✕ 可以刪除那一張。</div>`:n?`<div class="mut" style="font-size:12px;margin-top:4px">點照片上的 ✕ 可以刪除那一張。</div>`:""}
+    <div class="row" style="margin-top:8px"><button class="ghost" data-x="${i}">清除這類全部照片</button>${c.id.startsWith("ng")?`<button class="ghost" data-rm="${i}">刪除類別</button>`:""}</div></div>`}).join("");
   const bx=$("#tbtns");if(bx){bx.innerHTML=TR.cls.map((c,i)=>`<button class="hold k-${vKind(c.name)}" data-c="${i}"><span>${{bg:"⬜",work:"🔧",ok:"✅",ng:"❌"}[vKind(c.name)]} ${esc(c.name)}</span><b id="tb${i}">${c.files.length+c.local.length}</b></button>`).join("");
   bx.querySelectorAll(".hold").forEach(b=>{const i=+b.dataset.c,go=e=>{e.preventDefault();if(TR.iv)return;try{b.setPointerCapture(e.pointerId)}catch{}b.classList.add("on");TR.sess=0;TR.cur=i;tCnt();TR.iv=setInterval(()=>tShot(i),125)},
     end=()=>{if(!TR.iv)return;clearInterval(TR.iv);TR.iv=0;b.classList.remove("on");setTimeout(()=>{if(!TR.iv)$("#tcnt")?.classList.remove("on")},1200)};
     b.onpointerdown=go;b.onpointerup=b.onpointercancel=b.onlostpointercapture=end;b.oncontextmenu=e=>e.preventDefault()})}
   tTot();
-  el.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{const c=TR.cls[+b.dataset.x];if(!confirm(`刪除「${c.name}」的 ${c.files.length+c.local.length} 張照片？`))return;
-    try{await stDel([...c.files,...c.local.map(x=>x.p)]);c.files=[];c.local=[];tDraw();toast("✓ 已清除")}catch(e){toast("清除失敗："+e.message)}});
+  el.onclick=e=>{const t=e.target.closest(".th");if(t)tDelOne(t.dataset.p)};
+  el.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{const c=TR.cls[+b.dataset.x];if(!c.files.length&&!c.local.length)return toast("這類還沒有照片");if(!confirm(`刪除「${c.name}」的 ${c.files.length+c.local.length} 張照片？`))return;
+    try{c.local.forEach(x=>x.del=1);await stDel([...c.files,...c.local.map(x=>x.p)]);c.files=[];c.local=[];tDraw();toast("✓ 已清除")}catch(e){toast("清除失敗："+e.message)}});
   el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{const i=+b.dataset.rm,c=TR.cls[i];if(!confirm(`刪除類別「${c.name}」和它的照片？`))return;
     try{await stDel([...c.files,...c.local.map(x=>x.p)]);TR.cls.splice(i,1);tDraw();tSaveCls()}catch(e){toast("刪除失敗："+e.message)}})}
 function tShot(i){const v=$("#tv"),c=TR.cls[i];if(!v||v.readyState<2||!c)return;const cv=document.createElement("canvas"),w=v.videoWidth,h=v.videoHeight,z=Math.min(w,h);cv.width=cv.height=224;
   cv.getContext("2d").drawImage(v,(w-z)/2,(h-z)/2,z,z,0,0,224,224);const p=`${TR.P}/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2,6)}.jpg`;
   cv.toBlob(b=>{if(!b)return;const it={p,u:URL.createObjectURL(b),ok:0};c.local.push(it);const n=c.files.length+c.local.length;const tn=$("#tn"+i);if(tn)tn.textContent=n+" 張";const tb=$("#tb"+i);if(tb)tb.textContent=n;if(TR.cur===i){TR.sess++;tCnt()}tTot();
-    const th=$("#tth"+i);if(th){th.insertAdjacentHTML("afterbegin",`<img src="${it.u}" alt="">`);while(th.children.length>6)th.lastChild.remove()}
-    TR.up++;tInfo();stPut(p,b,"image/jpeg").then(()=>it.ok=1).catch(e=>{if(!TR.warn){TR.warn=1;toast("照片上傳失敗："+e.message)}}).finally(()=>{TR.up--;tInfo()})},"image/jpeg",.85)}
+    const th=$("#tth"+i);if(th){th.insertAdjacentHTML("afterbegin",tTh(it));while(th.children.length>12)th.lastChild.remove()}
+    TR.up++;tInfo();stPut(p,b,"image/jpeg").then(()=>{it.ok=1;if(it.del)stDel([p]).catch(()=>{})}).catch(e=>{if(!TR.warn){TR.warn=1;toast("照片上傳失敗："+e.message)}}).finally(()=>{TR.up--;tInfo()})},"image/jpeg",.85)}
+const tTh=x=>`<span class="th" data-p="${esc(x.p)}" title="點一下刪除這張"><img src="${x.u}" alt=""><i>✕</i></span>`;
+async function tDelOne(p){for(const c of TR.cls){const li=c.local.findIndex(x=>x.p===p),fi=c.files.indexOf(p);if(li<0&&fi<0)continue;
+  try{if(li>=0){const it=c.local[li];it.del=1;if(it.ok)await stDel([p]);c.local.splice(li,1)}else{await stDel([p]);c.files.splice(fi,1)}tDraw();toast("✓ 已刪除 1 張")}catch(e){toast("刪除失敗："+e.message)}return}}
 const tCnt=()=>{const e=$("#tcnt"),c=TR.cls[TR.cur];if(!e||!c)return;e.classList.add("on");e.innerHTML=`📸 ${esc(c.name)}<br><span class="big2">+${TR.sess||0}</span><br><small>這類共 ${c.files.length+c.local.length} 張</small>`};
 const tTot=()=>{const e=$("#ttot");if(e)e.innerHTML=`全部 <b>${TR.cls.reduce((s,c)=>s+c.files.length+c.local.length,0)}</b> 張${TR.up?`　☁ 上傳中 ${TR.up}`:""}`};
 const tInfo=()=>{tTot();const e=$("#tinfo");if(e)e.textContent=TR.up?`☁ 上傳中 ${TR.up} 張…`:"☁ 照片已同步到雲端，其他手機也能接著拍"};
@@ -362,23 +386,35 @@ async function tTrain(){const use=TR.cls.filter(c=>c.files.length+c.local.length
     $("#tsave").disabled=0;TR.live=1;tLive(TR.gen)}catch(e){pg.textContent="訓練失敗："+(e.message||e)}btn.disabled=0}
 async function tLive(g){while(TR.live&&TR.m&&TR.gen===g&&$("#tlive")){try{const v=$("#tv");if(v.readyState>=2){const p=await TR.m.predict(v),t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)};
   $("#tlive").className="vl "+(a.k==="work"?"":a.k);$("#tlive").innerHTML="試看看："+vTxt(a)}}catch{}await new Promise(r=>setTimeout(r,300))}}
-async function tSave(){const b=$("#tsave"),pg=$("#tprog"),base=`models/${TR.g}/${TR.st}/`;b.disabled=1;pg.textContent="儲存中…";
+async function tSave(){const b=$("#tsave"),pg=$("#tprog"),base=`${UP()}models/${TR.g}/${TR.st}/`;b.disabled=1;pg.textContent="儲存中…";
   try{await TR.m.save(tf.io.withSaveHandler(async a=>{await stPut(base+"weights.bin",new Blob([a.weightData]),"application/octet-stream");
       await stPut(base+"model.json",JSON.stringify({modelTopology:a.modelTopology,format:a.format,generatedBy:a.generatedBy,convertedBy:a.convertedBy,weightsManifest:[{paths:["weights.bin"],weights:a.weightSpecs}]}),"application/json");
       await stPut(base+"metadata.json",JSON.stringify({...TR.m.getMetadata(),labels:TR.labels,timeStamp:new Date().toISOString()}),"application/json");
       return{modelArtifactsInfo:{dateSaved:new Date(),modelTopologyType:"JSON"}}}));
     pg.innerHTML=`✓ 已儲存！到 <a href="#/timer?group=${TR.g}&station=${TR.st}">${TR.st} 計時頁</a>（或掃桌牌）就會自動載入這個模型。`;toast("✓ 模型已儲存")}catch(e){pg.textContent="儲存失敗："+(e.message||e);b.disabled=0}}
+// ---- 登入頁 ----
+function loginView(){document.querySelectorAll("nav a").forEach(a=>a.classList.remove("on"));$("#ctl").style.display="flex";$("#lk").textContent="👤 登入";
+  $("#app").innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h2>🔐 登入智椅工坊</h2>
+  <p class="mut" style="margin-top:0">登入後，計時紀錄、桌牌設定、AI 照片和模型都會存在你的帳號裡，換一台手機或電腦登入就看得到。<b>同一組的手機請用同一個帳號登入</b>，登入一次之後會記住。</p>
+  <label class="mut">Email<input id="le" type="email" autocomplete="username" style="width:100%;margin:4px 0 10px" placeholder="例如 g01@gmail.com"></label>
+  <label class="mut">密碼（至少 6 個字）<input id="lp" type="password" autocomplete="current-password" style="width:100%;margin:4px 0 12px"></label>
+  <div class="row"><button id="lin" style="flex:1">登入</button><button id="lsu" class="ghost" style="flex:1">註冊新帳號</button></div><p id="lmsg" class="mut" style="margin:10px 0 0;color:var(--warn)"></p></div>`;
+  const go=async su=>{const email=$("#le").value.trim(),password=$("#lp").value,m=$("#lmsg");if(!email||!password)return m.textContent="請輸入 Email 和密碼";m.textContent=su?"註冊中…":"登入中…";
+    try{let j;if(su){j=await auPost("signup",{email,password});if(!j.access_token){m.textContent="✓ 已註冊。Supabase 寄了一封驗證信，請先到信箱點連結後再登入（或請照說明關閉 Confirm email）";return}}
+      else j=await auPost("token?grant_type=password",{email,password});
+      auSave(auFrom(j));m.textContent="✓ 登入成功，同步設定中…";await pullSet();toast("✓ 歡迎，"+email);route()}catch(e){m.textContent=e.message}};
+  $("#lin").onclick=()=>go(0);$("#lsu").onclick=()=>go(1);$("#lp").onkeydown=e=>{if(e.key==="Enter")go(0)}}
 // ---- 路由 ----
 function stop(){clearInterval(tm);clearInterval(T.tick);if(TR.s){TR.s.getTracks().forEach(t=>t.stop());TR.s=null}TR.live=0;clearInterval(TR.iv);TR.iv=0;vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
-function route(){stop();const[p,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||"")),v=["dashboard","qr","timer","train"].includes(p)?p:"dashboard";
+function route(){stop();if(!AU.s)return loginView();const[p,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||"")),v=["dashboard","qr","timer","train"].includes(p)?p:"dashboard";
   if(v!=="timer"){if(q.group&&/^G\d+$/i.test(q.group))S.group=q.group.toUpperCase();if(q.round)S.round=q.round.toUpperCase();save()}
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));$("#ctl").style.display=v==="timer"?"none":"flex";
-  $("#lk").textContent=adm()?"🔓 管理員":"🔒";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():v==="train"?trainView(q):timerView(q)}
+  $("#lk").textContent=AU.s?"👤 "+AU.s.email.split("@")[0]:"👤 登入";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():v==="train"?trainView(q):timerView(q)}
 $("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
 $("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">🧪 第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">🏆 正式實作</option>';
 $("#g").onchange=e=>{S.group=e.target.value;save();route()};$("#r").onchange=e=>{S.round=e.target.value;save();route()};
-$("#lk").onclick=()=>{if(adm()){adT=0;sessionStorage.adT=0;return route()}const p=prompt("輸入管理員 PIN（預設 0000）");if(p===null)return;if(p===S.pin){adT=Date.now()+6e5;sessionStorage.adT=adT;route()}else toast("PIN 錯誤")};
-addEventListener("hashchange",route);route();
+$("#lk").onclick=async()=>{if(!AU.s)return route();if(!confirm(`目前登入：${AU.s.email}\n要登出嗎？`))return;const t=AU.s.at;auSave(null);AU.ready=0;SYNC.forEach(k=>delete S[k]);Object.assign(S,{cfg:{},arch:{},mat:{},vm:{},watts:60,coef:.467,thr:1.5,vth:.7,vau:false});localStorage.ie2=JSON.stringify(S);auPost("logout",{},t).catch(()=>{});toast("已登出");route()};
+addEventListener("hashchange",route);(async()=>{if(AU.s){await tok();if(AU.s)await pullSet()}route()})();
 </script>
 </body>
 </html>
