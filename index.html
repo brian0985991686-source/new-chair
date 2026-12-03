@@ -50,6 +50,11 @@ tr.bn td{background:var(--bad2)}.u{display:inline-block;width:60px;height:7px;ba
 .vr img{width:96px;height:96px;object-fit:cover;border-radius:8px}.vr b{font-size:18px}
 .thumbs{display:flex;gap:6px;overflow:hidden;min-height:56px}.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:8px}
 button.hold{user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;padding:12px 18px}button.hold.on{background:var(--bad);color:#fff}.vl.warn{color:var(--warn)}
+.tsw{display:flex;gap:16px;align-items:flex-start}.tvw{position:relative;flex:0 0 min(48%,420px)}.tvw video{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000}
+.tcnt{display:none;position:absolute;left:8px;right:8px;bottom:8px;background:rgba(0,0,0,.7);color:#fff;border-radius:12px;padding:8px;text-align:center;font-weight:800;line-height:1.25}.tcnt.on{display:block}.tcnt .big2{font:800 40px/1.1 ui-monospace,monospace}
+.tside{flex:1;min-width:0}.tbtns{display:grid;gap:10px}.tbtns button.hold{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:68px;font-size:19px;padding:12px 16px;text-align:left}.tbtns button.hold b{font:800 26px ui-monospace,monospace}
+.tbtns button.hold.k-ng{background:#f8a5a5}.tbtns button.hold.k-bg{background:#cbd5d1}.tbtns button.hold.k-work{background:#fcd56b}.tbtns button.hold.on{background:var(--bad);color:#fff;transform:scale(.97)}.ttot{text-align:center;margin-top:10px;font-size:16px}
+@media(max-width:700px){.tsw{flex-direction:column;align-items:stretch;gap:10px}.tvw{flex:none;width:min(56vw,260px);margin:auto}.tbtns{grid-template-columns:1fr 1fr;gap:8px}.tbtns button.hold{min-height:58px;font-size:16px;padding:10px 12px}.tbtns button.hold b{font-size:22px}}
 details>summary{cursor:pointer;font-weight:700}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
 button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{color:#fff}
@@ -306,8 +311,8 @@ async function trainView(q){const g=S.group,fl=await flows(g,S.round).catch(()=>
   TR={g,st,P,cls:[],up:0,gen:(TR.gen||0)+1,m:null};
   $("#app").innerHTML=`<div class="card"><h2>🧠 AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁使用</span></h2>
   <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s=>`<option ${s===st?"selected":""}>${s}</option>`).join("")}</select></label><span id="tinfo" class="mut"></span></div>
-  <ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>每一類「按住連拍」，每類拍 50～100 張，邊拍邊稍微移動產品</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>按「儲存模型」，這站的計時頁就會自動使用</li></ol></div>
-  <div class="card"><video id="tv" playsinline muted style="display:block;width:100%;max-width:260px;margin:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000"></video><p id="tlive" class="vl"></p></div>
+  <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>每一類「按住連拍」，每類拍 50～100 張，邊拍邊稍微移動產品</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>按「儲存模型」，這站的計時頁就會自動使用</li></ol></details></div>
+  <div class="card"><div class="tsw"><div class="tvw"><video id="tv" playsinline muted></video><div id="tcnt" class="tcnt"></div></div><div class="tside"><div class="mut" style="margin-bottom:6px">👇 按住不放＝連拍，放開＝停止</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
   <div id="tcls"><p class="mut">讀取照片中…</p></div>
   <div class="card"><div class="row"><input id="tnew" placeholder="新增不良類別，例如：漏裝、裝反" style="flex:1;min-width:180px"><button id="tadd" class="ghost">＋ 新增不良類別</button></div></div>
   <div class="card"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button></div><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
@@ -324,20 +329,24 @@ function tDraw(){const el=$("#tcls");if(!el)return;
   el.innerHTML=TR.cls.map((c,i)=>{const k=vKind(c.name),n=c.files.length+c.local.length,th=[...c.local.map(x=>x.u).slice(-6).reverse(),...c.files.slice(-Math.max(0,6-c.local.length)).reverse().map(stURL)].slice(0,6);
     return`<div class="card"><h2><span>${{bg:"⬜",work:"🔧",ok:"✅",ng:"❌"}[k]} ${esc(c.name)}</span><span class="mut" id="tn${i}">${n} 張${n&&n<30?"（建議至少 50）":""}</span></h2>
     <p class="mut" style="margin:0 0 8px">${THINT[k]}</p><div class="thumbs" id="tth${i}">${th.map(u=>`<img src="${u}" alt="">`).join("")}</div>
-    <div class="row" style="margin-top:8px"><button class="hold" data-c="${i}">📸 按住連拍</button><button class="ghost" data-x="${i}" ${n?"":"disabled"}>清除照片</button>${c.id.startsWith("ng")?`<button class="ghost" data-rm="${i}">刪除類別</button>`:""}</div></div>`}).join("");
-  el.querySelectorAll(".hold").forEach(b=>{const i=+b.dataset.c,go=e=>{e.preventDefault();if(TR.iv)return;b.classList.add("on");b.textContent="📸 連拍中…放開停止";TR.iv=setInterval(()=>tShot(i),125)},
-    end=()=>{if(!TR.iv)return;clearInterval(TR.iv);TR.iv=0;b.classList.remove("on");b.textContent="📸 按住連拍"};
-    b.onpointerdown=go;b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.oncontextmenu=e=>e.preventDefault()});
+    <div class="row" style="margin-top:8px"><button class="ghost" data-x="${i}" ${n?"":"disabled"}>清除照片</button>${c.id.startsWith("ng")?`<button class="ghost" data-rm="${i}">刪除類別</button>`:""}</div></div>`}).join("");
+  const bx=$("#tbtns");if(bx){bx.innerHTML=TR.cls.map((c,i)=>`<button class="hold k-${vKind(c.name)}" data-c="${i}"><span>${{bg:"⬜",work:"🔧",ok:"✅",ng:"❌"}[vKind(c.name)]} ${esc(c.name)}</span><b id="tb${i}">${c.files.length+c.local.length}</b></button>`).join("");
+  bx.querySelectorAll(".hold").forEach(b=>{const i=+b.dataset.c,go=e=>{e.preventDefault();if(TR.iv)return;try{b.setPointerCapture(e.pointerId)}catch{}b.classList.add("on");TR.sess=0;TR.cur=i;tCnt();TR.iv=setInterval(()=>tShot(i),125)},
+    end=()=>{if(!TR.iv)return;clearInterval(TR.iv);TR.iv=0;b.classList.remove("on");setTimeout(()=>{if(!TR.iv)$("#tcnt")?.classList.remove("on")},1200)};
+    b.onpointerdown=go;b.onpointerup=b.onpointercancel=b.onlostpointercapture=end;b.oncontextmenu=e=>e.preventDefault()})}
+  tTot();
   el.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{const c=TR.cls[+b.dataset.x];if(!confirm(`刪除「${c.name}」的 ${c.files.length+c.local.length} 張照片？`))return;
     try{await stDel([...c.files,...c.local.map(x=>x.p)]);c.files=[];c.local=[];tDraw();toast("✓ 已清除")}catch(e){toast("清除失敗："+e.message)}});
   el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{const i=+b.dataset.rm,c=TR.cls[i];if(!confirm(`刪除類別「${c.name}」和它的照片？`))return;
     try{await stDel([...c.files,...c.local.map(x=>x.p)]);TR.cls.splice(i,1);tDraw();tSaveCls()}catch(e){toast("刪除失敗："+e.message)}})}
 function tShot(i){const v=$("#tv"),c=TR.cls[i];if(!v||v.readyState<2||!c)return;const cv=document.createElement("canvas"),w=v.videoWidth,h=v.videoHeight,z=Math.min(w,h);cv.width=cv.height=224;
   cv.getContext("2d").drawImage(v,(w-z)/2,(h-z)/2,z,z,0,0,224,224);const p=`${TR.P}/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2,6)}.jpg`;
-  cv.toBlob(b=>{if(!b)return;const it={p,u:URL.createObjectURL(b),ok:0};c.local.push(it);const n=c.files.length+c.local.length;const tn=$("#tn"+i);if(tn)tn.textContent=n+" 張";
+  cv.toBlob(b=>{if(!b)return;const it={p,u:URL.createObjectURL(b),ok:0};c.local.push(it);const n=c.files.length+c.local.length;const tn=$("#tn"+i);if(tn)tn.textContent=n+" 張";const tb=$("#tb"+i);if(tb)tb.textContent=n;if(TR.cur===i){TR.sess++;tCnt()}tTot();
     const th=$("#tth"+i);if(th){th.insertAdjacentHTML("afterbegin",`<img src="${it.u}" alt="">`);while(th.children.length>6)th.lastChild.remove()}
     TR.up++;tInfo();stPut(p,b,"image/jpeg").then(()=>it.ok=1).catch(e=>{if(!TR.warn){TR.warn=1;toast("照片上傳失敗："+e.message)}}).finally(()=>{TR.up--;tInfo()})},"image/jpeg",.85)}
-const tInfo=()=>{const e=$("#tinfo");if(e)e.textContent=TR.up?`☁ 上傳中 ${TR.up} 張…`:"☁ 照片已同步到雲端，其他手機也能接著拍"};
+const tCnt=()=>{const e=$("#tcnt"),c=TR.cls[TR.cur];if(!e||!c)return;e.classList.add("on");e.innerHTML=`📸 ${esc(c.name)}<br><span class="big2">+${TR.sess||0}</span><br><small>這類共 ${c.files.length+c.local.length} 張</small>`};
+const tTot=()=>{const e=$("#ttot");if(e)e.innerHTML=`全部 <b>${TR.cls.reduce((s,c)=>s+c.files.length+c.local.length,0)}</b> 張${TR.up?`　☁ 上傳中 ${TR.up}`:""}`};
+const tInfo=()=>{tTot();const e=$("#tinfo");if(e)e.textContent=TR.up?`☁ 上傳中 ${TR.up} 張…`:"☁ 照片已同步到雲端，其他手機也能接著拍"};
 const tImg=u=>new Promise((ok,no)=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>ok(im);im.onerror=()=>no(Error("照片讀取失敗"));im.src=u});
 async function tTrain(){const use=TR.cls.filter(c=>c.files.length+c.local.length>0),pg=$("#tprog"),btn=$("#ttrain");
   if(use.length<2)return toast("至少要有 2 個類別有照片");const few=use.filter(c=>c.files.length+c.local.length<10);if(few.length)return toast(`「${few[0].name}」照片太少（至少 10 張）`);
