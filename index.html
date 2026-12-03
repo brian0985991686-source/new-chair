@@ -69,8 +69,8 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
 <div id="toast"></div>
 <script>
 // ================= ★ Supabase 設定：只要改這兩行 ★ =================
-const SB  = "https://iomsrjkrvuzrsluirtdj.supabase.co";https://ydjuacvsvtjdvzspjzta.supabase.co           // ← 換成你的 Project URL
-const KEY = "sb_publishable_QmLToEOs4wEEPBnASz0dxg_o0hhtgLO";sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA      // ← 換成你的 Publishable key
+const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
+const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
 // =====================================================================
 const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status);return m==="GET"?r.json():null};
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -79,7 +79,13 @@ const save=()=>localStorage.ie2=JSON.stringify(S);
 let tm,T={};
 const toast=t=>{const e=$("#toast");e.textContent=t;e.className="on";clearTimeout(toast.t);toast.t=setTimeout(()=>e.className="",2600)};
 const beep=(f,d=.12)=>{try{const c=beep.c??=new AudioContext(),o=c.createOscillator();o.frequency.value=f;o.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch{}};
-mermaid.initialize({startOnLoad:false,theme:"dark"});
+// 外部程式庫（流程圖／QR 產生／QR 掃描）：主要 CDN 載不到時自動改用備援，載不到也不會讓整個網頁當掉
+const LIBS={mermaid:["https://unpkg.com/mermaid@10.9.1/dist/mermaid.min.js","https://fastly.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"],
+  QRCode:["https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js","https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"],
+  Html5Qrcode:["https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js","https://fastly.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"]};
+const addJS=u=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
+const need=n=>need[n]??=(async()=>{if(window[n])return;for(const u of LIBS[n]||[]){try{await addJS(u);if(window[n])return}catch{}}need[n]=null;throw Error(n+" 載入失敗")})();
+const mmd=()=>need("mermaid").then(()=>{if(!mmd.i){mermaid.initialize({startOnLoad:false,theme:"dark"});mmd.i=1}});
 const enc=r=>r==="OFFICIAL"?1:100+ +r,dec=n=>n===1?"OFFICIAL":n>100&&n<=110?String(n-100):null,lab=r=>r==="OFFICIAL"?"🏆 正式實作":"🧪 第 "+r+" 次測試";
 const rop=v=>Array.from({length:10},(_,i)=>`<option value="${i+1}" ${v==i+1?"selected":""}>${lab(String(i+1))}</option>`).join("")+`<option value="OFFICIAL" ${v==="OFFICIAL"?"selected":""}>${lab("OFFICIAL")}</option>`;
 const LIMS='<option value="0">無限制 ∞</option>'+[1,2,3,4,5,6,8,10].map(v=>`<option>${v}</option>`).join("");
@@ -145,7 +151,7 @@ async function dash(){const g=S.group,r=S.round;
   <a class="btn" href="sim.html">開啟模擬工廠</a></div>`}).catch(()=>{});
   (()=>{const ss=stOf(fl);if(!ss.length)return;let m="graph LR\n";ss.forEach(s=>{const x=c.st[s];m+=`${s}["${s}<br/>${x?x.n+" 件 "+f1(x.ct,"s"):"—"}"]\nclass ${s} ${s===c.bn?"cb":x&&x.util<50?"cw":"cg"}\n`});
   fl.forEach(f=>{const n=(f.next_station_id||"").trim();if(n)m+=`${f.station_id.trim()} --> ${n}\n`});m+="classDef cb fill:#2a1214,stroke:#f87171,color:#f87171\nclassDef cw fill:#2b2108,stroke:#fbbf24,color:#fbbf24\nclassDef cg fill:#0f2a1a,stroke:#4ade80,color:#4ade80\n";
-  mermaid.render("mm"+Date.now(),m).then(o=>{const e=$("#mm");if(e)e.innerHTML=o.svg}).catch(()=>{})})();
+  mmd().then(()=>mermaid.render("mm"+Date.now(),m)).then(o=>{const e=$("#mm");if(e)e.innerHTML=o.svg}).catch(()=>{})})();
   const rd=()=>dash();$("#mw").onchange=e=>{mt.w=+e.target.value||0;save();rd()};$("#mc").onchange=e=>{mt.c=+e.target.value||0;save();rd()};
   if($("#sw")){$("#sw").onclick=async()=>{const v=$("#lm").value;try{await upW(g,"GROUP_MODE",{input_wip:enc(v),output_wip:304});S.round=v;save();toast("✓ 全組已切換為 "+lab(v));route()}catch{toast("切換失敗")}};
    $("#ar").onclick=()=>{S.arch[fk(g,r)]={t:Date.now(),n:c.outN,ct:c.actCT,lb:c.lb,u:c.util,w:c.wait,b:c.bad,kg:kg+mkg};save();toast("✓ 已封存");rd()};
@@ -164,7 +170,7 @@ async function qrView(){const g=S.group,r=S.round,pk=fk(g,r),fl=await flows(g,r)
   ${sts.map(s=>{const pd=fl.filter(f=>(f.next_station_id||"").trim()===s).length,c=cf[s]??={};return`<div class="qc"><h3>${g}・${s}</h3><div class="mut">${pd?"接收半成品":"🏁 起始站"}</div><div class="q" id="q_${s}"></div>
   <input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="🤖 影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}">`:""}<a class="btn np" style="margin-top:8px;padding:6px 10px;font-size:13px" href="#/timer?${u(s,pd)}">進入計時</a></div>`}).join("")}</div>`;
   function u(s,pd){const c=cf[s]??{},p=new URLSearchParams({group:g,station:s,round:r});if(c.part)p.set("part",c.part);if(c.vm&&tmURL(c.vm))p.set("vm",tmID(c.vm));if(!pd)p.set("root","1");else{if(+c.sub>0)p.set("sub",c.sub);if(+c.lim>0)p.set("lim",c.lim);if(c.rn){p.set("rn",c.rn);p.set("ri",c.ri||0)}}return p}
-  const draw=()=>sts.forEach(s=>{const el=$("#q_"+s);el.innerHTML="";const pd=fl.some(f=>(f.next_station_id||"").trim()===s);new QRCode(el,{text:`${base}#/timer?${u(s,pd)}`,width:140,height:140,correctLevel:QRCode.CorrectLevel.M})});draw();
+  const draw=()=>need("QRCode").then(()=>sts.forEach(s=>{const el=$("#q_"+s);if(!el)return;el.innerHTML="";const pd=fl.some(f=>(f.next_station_id||"").trim()===s);new QRCode(el,{text:`${base}#/timer?${u(s,pd)}`,width:140,height:140,correctLevel:QRCode.CorrectLevel.M})})).catch(()=>toast("QR Code 程式庫載入失敗，請檢查網路後重新整理"));draw();
   document.querySelectorAll(".qc input").forEach(i=>i.onchange=()=>{cf[i.dataset.s][i.dataset.k]=i.value.trim();save();draw()});
   $("#pr").onclick=()=>print();
   if($("#fr")){let rw=fl.map(f=>({s:f.station_id.trim(),n:(f.next_station_id||"").trim(),nm:f.station_name||""}));
@@ -201,7 +207,7 @@ async function timerView(q){const g=q.group||S.group,st=q.station;let r=q.round|
 async function setMode(m){S.tmode=m;save();document.querySelectorAll("[data-m]").forEach(b=>{const on=b.dataset.m===m;b.style.background=on?"var(--pri)":"transparent";b.style.color=on?"#03211d":"var(--pri)"});
   $("#go").style.display=m==="btn"?"block":"none";$("#cam").style.display=m==="scan"?"block":"none";$("#hint").textContent=m==="scan"?"📷 對準本站桌牌 QR：第一次掃＝開工，再掃＝完工（開工後 3 秒內防誤掃）":"👆 按下方按鈕開工／完工，不需再掃碼";
   if(T.cam){try{await T.cam.stop()}catch{}T.cam=null}vCam(0)
-  if(m==="scan"){try{T.cam=new Html5Qrcode("cam");await T.cam.start({facingMode:"environment"},{fps:10,qrbox:220},onScan)}catch{toast("相機無法啟動，請改用按鈕模式")}}else if(V.m)await vCam(1)}
+  if(m==="scan"){try{await need("Html5Qrcode");T.cam=new Html5Qrcode("cam");await T.cam.start({facingMode:"environment"},{fps:10,qrbox:220},onScan)}catch{toast("相機無法啟動，請改用按鈕模式")}}else if(V.m)await vCam(1)}
 async function refresh(){const{g,st,r}=T;try{const[w,e]=await Promise.all([api(`station_wip?group_id=eq.${fk(g,r)}&select=station_id,input_wip,output_wip`),api(`event?group_id=eq.${g}&station_id=eq.${st}&select=*&order=start_time.asc`)]);
   const m={},lm={};w.forEach(x=>{const k=x.station_id.trim();k.endsWith("_LIMIT")?lm[k.slice(0,-6)]=x.input_wip||0:m[k]=x.output_wip||0});const ev=e.filter(x=>inRound(x,r));T.n=ev.length;
   T.avail=T.root?Infinity:Math.min(...T.preds.map(p=>m[p]??0))+T.sub-T.n;
@@ -237,7 +243,7 @@ async function vCam(on){const el=$("#vv");if(!on){if(V.s){V.s.getTracks().forEac
   if(V.s||!el)return;try{V.s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});el.srcObject=V.s;el.style.display="block";await el.play()}catch{toast("相機無法啟動，AI 品檢暫停")}}
 async function vLoad(raw){const u=tmURL(raw),st=$("#vst");V.m=null;V.live=0;V.gen=(V.gen||0)+1;$("#vl").textContent="";
   if(!u){if(st)st.textContent=raw?"網址格式不正確":"未設定模型（計時照常）";return}
-  st.textContent="載入中…";try{await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js");await loadJS("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js");
+  st.textContent="載入中…";try{await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js").catch(()=>loadJS("https://unpkg.com/@tensorflow/tfjs@1.3.1/dist/tf.min.js"));await loadJS("https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js").catch(()=>loadJS("https://unpkg.com/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"));
     const m=await tmImage.load(u+"model.json",u+"metadata.json"),L=m.getClassLabels();V.m=m;V.url=u;V.bg=L.some(x=>vKind(x)==="bg");
     st.textContent="✓ 已啟用";$("#vsm").innerHTML="類別："+L.map(x=>`<b style="color:var(--${vKind(x)==="ok"?"ok":vKind(x)==="bg"?"mut":"bad"})">${esc(x)}</b>`).join("、")+(L.some(x=>vKind(x)==="ok")?"":"　⚠ 沒有 OK 類別，所有結果都會被當成不良")+(V.bg?"":"　（沒有「背景」類別，無法自動開工）");
     if(S.tmode==="btn")await vCam(1);V.live=1;vLoop(V.gen)}catch(e){V.m=null;st.textContent="載入失敗："+(e.message||e);toast("AI 模型載入失敗，計時照常運作")}}

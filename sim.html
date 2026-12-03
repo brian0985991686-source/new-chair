@@ -243,8 +243,8 @@ function replicate(cfg,R){
 <script>
 {
 // ================= ★ Supabase 設定：只要改這兩行 ★ =================
-const SB  = "https://iomsrjkrvuzrsluirtdj.supabase.co";https://ydjuacvsvtjdvzspjzta.supabase.co            // ← 換成你的 Project URL
-const KEY = "sb_publishable_QmLToEOs4wEEPBnASz0dxg_o0hhtgLO";sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA      // ← 換成你的 Publishable key
+const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
+const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
 // =====================================================================
 const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status+" "+(await r.text()).slice(0,120));return m==="GET"?r.json():null};
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
