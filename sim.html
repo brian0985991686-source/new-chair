@@ -253,8 +253,15 @@ function replicate(cfg,R){
 </script>
 <script>
 {
-const SB="https://ydjuacvsvtjdvzspjzta.supabase.co",KEY="sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";
-const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status+" "+(await r.text()).slice(0,120));return m==="GET"?r.json():null};
+// ================= ★ Supabase 設定：只要改這兩行 ★ =================
+const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
+const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
+// =====================================================================
+// 帳號：沿用看板（index.html）的登入；沒登入就先回看板登入
+if(!localStorage.ie2auth)location.replace("index.html");
+const simTok=async()=>{let s;try{s=JSON.parse(localStorage.ie2auth)}catch{}if(!s)return null;if(Date.now()<s.exp-60000)return s.at;
+  try{const r=await fetch(`${SB}/auth/v1/token?grant_type=refresh_token`,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.rt})});if(r.ok){const j=await r.json();const n={...s,at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};localStorage.ie2auth=JSON.stringify(n);return n.at}if(r.status<500){localStorage.removeItem("ie2auth");location.replace("index.html")}}catch{}return s.at};
+const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+((await simTok())||KEY),"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status+" "+(await r.text()).slice(0,120));return m==="GET"?r.json():null};
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast=t=>{const e=$("#toast");e.textContent=t;e.className="on";clearTimeout(toast.t);toast.t=setTimeout(()=>e.className="",2800)};
 const f1=(x,d=1)=>x==null||!isFinite(x)?"--":(+x).toFixed(d),pct=x=>f1(x*100,0)+"%";
