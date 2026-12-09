@@ -69,7 +69,7 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
 <body>
 <header><div class="bar">
   <div class="logo">🪑 智椅工坊<small>QR Code 智慧監控 × 組裝流程改良</small></div>
-  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a><a href="#/train" data-v="train">訓練</a><a href="sim.html">模擬</a></nav>
+  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/qr" data-v="qr">桌牌</a><a href="#/timer" data-v="timer">計時</a><a href="#/train" data-v="train">訓練</a><a href="sim.html">模擬</a><a href="#" id="dcLink" target="_blank" rel="noopener">資料中心 ↗</a></nav>
   <div class="row" id="ctl">
     <select id="g" aria-label="組別"></select><select id="r" aria-label="場次"></select>
     <button id="lk" class="ghost" title="帳號">👤</button><span class="mut"><i class="dot"></i>每 3 秒同步</span>
@@ -82,6 +82,7 @@ button,.btn,nav a.on{color:#03211d}button.ghost{color:var(--pri)}.act.fin,.tag{c
 // ================= ★ Supabase 設定：只要改這兩行 ★ =================
 const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
 const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
+const DATA_CENTER_URL = "請部署 Data Center 後，把新的 GitHub Pages 網址貼在這裡";
 // =====================================================================
 // ---- 帳號（Supabase Auth：Email＋密碼）。登入後每個帳號只看得到自己的資料 ----
 const AU={s:JSON.parse(localStorage.ie2auth||"null")};
@@ -95,11 +96,12 @@ const hdr=async()=>{const t=await tok();return{apikey:KEY,Authorization:"Bearer 
 const api=async(p,m="GET",b,pref)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{...await hdr(),"Content-Type":"application/json",Prefer:pref||"return=minimal"},body:b&&JSON.stringify(b)});if(r.status===401&&AU.s){auSave(null);route()}if(!r.ok){let t="";try{t=(await r.json()).message||""}catch{}throw Error(/does not exist|schema cache|column/i.test(t)?"資料庫還沒更新，請先執行 auth_setup.sql":r.status+" "+t)}return m==="GET"?r.json():null};
 const rpc=async(fn,b={})=>{const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:"POST",headers:{...await hdr(),"Content-Type":"application/json"},body:JSON.stringify(b)});let j=null;try{j=await r.json()}catch{}if(!r.ok)throw Error(j&&/could not find|does not exist/i.test(j.message||"")?"資料庫還沒更新，請先執行 auth_setup.sql":(j&&j.message)||r.status);return j};
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const S=Object.assign({group:"G01",round:"1",cfg:{},watts:60,coef:0.467,thr:1.5,arch:{},mat:{},tmode:"scan"},JSON.parse(localStorage.ie2||"{}"));
-const SYNC=["cfg","arch","mat","watts","coef","thr","vm","vth","vau","vend"];
+const S=Object.assign({group:"G01",round:"1",cfg:{},thr:1.5,arch:{},mat:{},tmode:"scan"},JSON.parse(localStorage.ie2||"{}"));
+delete S.watts; delete S.coef; // 清除舊版耗電功率設定，不再使用
+const SYNC=["cfg","arch","mat","thr","vm","vth","vau","vend"];
 const save=()=>{localStorage.ie2=JSON.stringify(S);if(AU.s&&AU.ready){clearTimeout(save.t);save.t=setTimeout(pushSet,1500)}};
 const pushSet=()=>AU.s&&api("user_settings?on_conflict=owner","POST",{owner:AU.s.uid,data:Object.fromEntries(SYNC.map(k=>[k,S[k]])),updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal").catch(()=>{});
-async function pullSet(){AU.ready=0;try{const x=await api("user_settings?select=data");if(x.length&&x[0].data){Object.assign(S,x[0].data);localStorage.ie2=JSON.stringify(S)}else{AU.ready=1;pushSet()}}catch{}AU.ready=1}
+async function pullSet(){AU.ready=0;try{const x=await api("user_settings?select=data");if(x.length&&x[0].data){Object.assign(S,x[0].data);delete S.watts;delete S.coef;localStorage.ie2=JSON.stringify(S)}else{AU.ready=1;pushSet()}}catch{}AU.ready=1}
 let tm,T={};
 const toast=t=>{const e=$("#toast");e.textContent=t;e.className="on";clearTimeout(toast.t);toast.t=setTimeout(()=>e.className="",2600)};
 const beep=(f,d=.12)=>{try{const c=beep.c??=new AudioContext(),o=c.createOscillator();o.frequency.value=f;o.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch{}};
@@ -144,7 +146,7 @@ const f1=(x,u="")=>x==null?"--":x.toFixed(1)+u;
 // ---- 看板 ----
 async function dash(){const g=S.group,r=S.round;
   try{const[ev0,fl,gm]=await Promise.all([api(`event?group_id=eq.${g}&select=*&order=start_time.asc`),flows(g,r),api(`station_wip?group_id=eq.${g}&station_id=eq.GROUP_MODE&select=input_wip`).catch(()=>[])]);const live=gm.length?dec(gm[0].input_wip):null;
-  const ev=ev0.filter(e=>inRound(e,r)),mt=(S.mat[fk(g,r)]??={w:0,c:0}),c=calc(ev,fl),mkg=c.bad*mt.w/1000*mt.c,aiN=ev.filter(e=>/^REWORK:AI/.test(e.status||"")).length,kwh=c.wait/3600*S.watts/1000,kg=kwh*S.coef;
+  const ev=ev0.filter(e=>inRound(e,r)),mt=(S.mat[fk(g,r)]??={w:0,c:0}),c=calc(ev,fl),mkg=c.bad*mt.w/1000*mt.c,aiN=ev.filter(e=>/^REWORK:AI/.test(e.status||"")).length;
   const k=(v,l,ok,tg)=>`<div class="kpi ${ok==null?"":ok?"good":"bad"}"><b>${v}</b><span>${l}${tg?`｜目標 ${tg}`:""}</span></div>`;
   $("#dv").innerHTML=(c.bn?`<div class="banner">🚨 目前瓶頸：${c.bn}（平均 CT ${f1(c.maxCT,"s")}），限制整條線產出</div>`:"")+
   `<div class="kpis">${k(c.outN+" 組","終點站 "+(c.term||"-")+" 產出")}${k(f1(c.actCT,"s"),"本次生產活動 CT /組",c.actCT==null?null:c.actCT<=133,"≤133s")}${k(f1(c.steady,"s"),"穩態產出間隔 /組")}
@@ -155,10 +157,9 @@ async function dash(){const g=S.group,r=S.round;
   <div class="card"><h2>統計摘要與 CT 分析</h2><div class="tw"><table><tr><th>工站<th>件數<th>平均 CT<th>作業總時<th>平均等待<th>等待總時<th>稼動率<th>異常 (>${S.thr}×)</tr>
   ${c.ks.map(s=>{const x=c.st[s];return`<tr class="${s===c.bn?"bn":""}"><td>${s}${s===c.bn?'<span class="tag">瓶頸</span>':""}<td>${x.n}<td>${f1(x.ct)}<td>${f1(x.run)}<td>${f1(x.wait/x.n)}<td>${f1(x.wait)}<td><span class="u"><i style="width:${x.util}%"></i></span>${f1(x.util,"%")}<td>${x.alerts||"-"}</tr>`}).join("")||'<tr><td colspan=8 class="mut">尚無完工紀錄</tr>'}
   ${c.ks.length?`<tr><td><b>全線</b><td>${c.ks.reduce((s,k)=>s+c.st[k].n,0)}<td>Σ ${f1(c.sumCT)}<td>${f1(c.run)}<td><td>${f1(c.wait)}<td>${f1(c.util,"%")}<td></tr>`:""}</table></div></div>
-  <div class="card"><h2>碳排估算（不良品材料＋閒置耗電）</h2><div class="row"><label class="mut">每站閒置功率 <input id="w" type="number" min="0" value="${S.watts}" style="width:76px"> W</label>
-  <label class="mut">電力排碳係數 <select id="co">${[[.467,"公用售電業 0.467"],[.466,"產業 0.466"],[.471,"民生住宅 0.471"]].map(([v,l])=>`<option value="${v}" ${v==S.coef?"selected":""}>${l}</option>`).join("")}</select> kgCO₂e/kWh</label>
+  <div class="card"><h2>碳排估算（不良品材料）</h2><div class="row">
   <label class="mut">每件不良品材料重量 <input id="mw" type="number" min="0" value="${mt.w}" style="width:80px"> g</label><label class="mut">材料係數 <input id="mc" type="number" step=".01" min="0" value="${mt.c}" style="width:80px"> kgCO₂e/kg</label><label class="mut">異常門檻 <input id="th" type="number" step=".1" min="1" value="${S.thr}" style="width:64px"> × 平均 CT</label></div>
-  <p style="margin:10px 0 0">等待 ${f1(c.wait,"s")} → <b>${kwh.toFixed(4)} kWh</b> → <b>${(kg*1000).toFixed(2)} gCO₂e</b> ＋ 不良 ${c.bad} 件 × ${mt.w} g × ${mt.c} → <b>${(mkg*1000).toFixed(2)} gCO₂e</b> ＝ <b>${((kg+mkg)*1000).toFixed(2)} gCO₂e</b>　<span class="mut">（電力係數：能源署 114 年度公告；材料係數請查環境部碳足跡資料集後填入，未填視為 0）</span></p></div>
+  <p style="margin:10px 0 0">不良 ${c.bad} 件 × ${mt.w} g × ${mt.c} → <b>${(mkg*1000).toFixed(2)} gCO₂e</b>　<span class="mut">（材料係數請查環境部碳足跡資料集後填入，未填視為 0）</span></p></div>
   <div class="card"><h2>事件紀錄（最近 15 筆）<button id="csv" class="ghost np" ${ev0.length?"":"disabled"}>⬇ 下載 CSV</button></h2><div class="tw"><table><tr><th>產品<th>工站<th>開始<th>秒數<th>WIP 前→後<th>狀態</tr>
   ${ev.slice(-15).reverse().map(e=>`<tr><td>${esc(e.product_id)}<td>${esc(e.station_id)}<td>${new Date(e.start_time).toLocaleTimeString()}<td>${f1(+e.duration_sec)}<td>${e.wip_before_start??"-"}→${e.wip_after_finish??"-"}<td>${esc(e.status)}</tr>`).join("")||'<tr><td colspan=6 class="mut">尚無紀錄</tr>'}</table></div></div>
   ${adm()?`<div class="card"><h2>場次管理 <span class="mut">目前全組實作場次：${live?lab(live):"未設定"}</span></h2><div class="row"><select id="lm">${rop(live||r)}</select><button id="sw">切換全組場次</button><button id="ar" class="ghost">封存「${lab(r)}」成績</button><button id="cl" class="ghost">清除本場次事件</button><button id="lg" class="ghost">📦 匯入登入前的舊資料</button></div></div>`:""}
@@ -178,10 +179,10 @@ async function dash(){const g=S.group,r=S.round;
   mmd().then(()=>mermaid.render("mm"+Date.now(),m)).then(o=>{const e=$("#mm");if(e)e.innerHTML=o.svg}).catch(()=>{})})();
   const rd=()=>dash();$("#mw").onchange=e=>{mt.w=+e.target.value||0;save();rd()};$("#mc").onchange=e=>{mt.c=+e.target.value||0;save();rd()};
   if($("#sw")){$("#sw").onclick=async()=>{const v=$("#lm").value;try{await upW(g,"GROUP_MODE",{input_wip:enc(v),output_wip:304});S.round=v;save();toast("✓ 全組已切換為 "+lab(v));route()}catch{toast("切換失敗")}};
-   $("#ar").onclick=()=>{S.arch[fk(g,r)]={t:Date.now(),n:c.outN,ct:c.actCT,lb:c.lb,u:c.util,w:c.wait,b:c.bad,kg:kg+mkg};save();toast("✓ 已封存");rd()};
+   $("#ar").onclick=()=>{S.arch[fk(g,r)]={t:Date.now(),n:c.outN,ct:c.actCT,lb:c.lb,u:c.util,w:c.wait,b:c.bad,kg:mkg};save();toast("✓ 已封存");rd()};
    $("#cl").onclick=async()=>{if(!confirm(`永久刪除【${g}・${lab(r)}】所有事件紀錄？（建議先下載 CSV）`))return;try{await api(r==="OFFICIAL"?`event?group_id=eq.${g}&product_id=not.ilike.TEST*`:`event?group_id=eq.${g}&product_id=ilike.TEST${r}-*`,"DELETE");await api(`station_wip?group_id=eq.${fk(g,r)}`,"DELETE");toast("✓ 已清除");rd()}catch{toast("清除失敗")}};
    $("#lg").onclick=async()=>{if(!confirm("把還沒有主人的舊紀錄（加入帳號功能之前上傳的）全部搬到你的帳號？\n只要做一次，搬過去之後別的帳號就看不到。"))return;try{const x=await rpc("claim_legacy_data");toast(`✓ 已搬入：計時 ${x.event} 筆、流程 ${x.flow} 筆、在製品 ${x.wip} 筆、模擬 ${x.sim} 筆`);rd()}catch(e){toast("匯入失敗："+e.message)}}}
-  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{if(confirm("刪除此封存成績？")){delete S.arch[b.dataset.d];save();rd()}});$("#w").onchange=e=>{S.watts=+e.target.value||0;save();rd()};$("#co").onchange=e=>{S.coef=+e.target.value;save();rd()};$("#th").onchange=e=>{S.thr=+e.target.value||1.5;save();rd()};
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{if(confirm("刪除此封存成績？")){delete S.arch[b.dataset.d];save();rd()}});$("#th").onchange=e=>{S.thr=+e.target.value||1.5;save();rd()};
   $("#csv").onclick=()=>{const h=["id","group_id","product_id","station_id","start_time","finish_time","duration_sec","wip_before_start","wip_after_finish","status"],
     b=new Blob(["\uFEFF"+[h.join(","),...ev0.map(e=>h.map(k=>`"${e[k]??""}"`).join(","))].join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`ie_chair_${g}.csv`;a.click()};
   }catch(e){$("#dv").innerHTML=`<div class="banner">同步失敗：${esc(e.message)}，稍後自動重試</div>`}}
@@ -470,10 +471,11 @@ function route(){stop();if(!AU.s)return loginView();const[p,qs]=(location.hash||
   if(v!=="timer"){if(q.group&&/^G\d+$/i.test(q.group))S.group=q.group.toUpperCase();if(q.round)S.round=q.round.toUpperCase();save()}
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));$("#ctl").style.display=v==="timer"?"none":"flex";
   $("#lk").textContent=AU.s?"👤 "+AU.s.email.split("@")[0]:"👤 登入";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():v==="train"?trainView(q):timerView(q)}
+$("#dcLink").onclick=e=>{e.preventDefault();if(!DATA_CENTER_URL||DATA_CENTER_URL.startsWith("請部署")){toast("請先在程式碼中填入新的 Data Center 網址");return}window.open(DATA_CENTER_URL,"_blank","noopener")};
 $("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
 $("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">🧪 第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">🏆 正式實作</option>';
 $("#g").onchange=e=>{S.group=e.target.value;save();route()};$("#r").onchange=e=>{S.round=e.target.value;save();route()};
-$("#lk").onclick=async()=>{if(!AU.s)return route();if(!confirm(`目前登入：${AU.s.email}\n要登出嗎？`))return;const t=AU.s.at;auSave(null);AU.ready=0;SYNC.forEach(k=>delete S[k]);Object.assign(S,{cfg:{},arch:{},mat:{},vm:{},watts:60,coef:.467,thr:1.5,vth:.7,vau:false});localStorage.ie2=JSON.stringify(S);auPost("logout",{},t).catch(()=>{});toast("已登出");route()};
+$("#lk").onclick=async()=>{if(!AU.s)return route();if(!confirm(`目前登入：${AU.s.email}\n要登出嗎？`))return;const t=AU.s.at;auSave(null);AU.ready=0;SYNC.forEach(k=>delete S[k]);Object.assign(S,{cfg:{},arch:{},mat:{},vm:{},thr:1.5,vth:.7,vau:false});localStorage.ie2=JSON.stringify(S);auPost("logout",{},t).catch(()=>{});toast("已登出");route()};
 addEventListener("hashchange",route);(async()=>{if(AU.s){await tok();if(AU.s)await pullSet()}route()})();
 </script>
 </body>
