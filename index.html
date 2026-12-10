@@ -216,7 +216,7 @@ body.op-wide #opv{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px
 // ================= ★ Supabase 設定：只要改這兩行 ★ =================
 const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
 const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
-const DATA_CENTER_URL = "datacenter.html";
+const DATA_CENTER_URL = "data_center_ui_redesign.html";
 // =====================================================================
 // ---- 帳號（Supabase Auth：Email＋密碼）與訪客模式（僅開放計時＋影像辨識，數據上傳 Supabase）----
 const AU={s:JSON.parse(localStorage.ie2auth||"null"),g:localStorage.ie2guest==="1"};
@@ -1382,6 +1382,8 @@ function route(){stop();const[p0,qs]=(location.hash||"#/dashboard").slice(2).spl
   document.querySelectorAll("nav a").forEach(a=>{a.style.display=isGuest()&&!["operator","timer"].includes(a.dataset.v)?"none":"";a.classList.toggle("on",a.dataset.v===v)});$("#ctl").style.display=timing?"none":"flex";
   $("#lk").textContent=AU.s?AU.s.email.split("@")[0]:"管理者登入";$("#g").value=S.group;$("#r").value=S.round;
   v==="dashboard"?dashView():v==="operator"?operatorView(q):v==="train"?trainView(q):v==="sim"?simView():timerView(q)}
+$("#dcLink").href=DATA_CENTER_URL;
+$("#dcLink").href=DATA_CENTER_URL;
 $("#dcLink").onclick=e=>{if(!AU.s){e.preventDefault();toast("請先登入管理員帳號再進入資料中心")}};
 $("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
 $("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">正式實作</option>';
