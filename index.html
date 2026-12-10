@@ -176,6 +176,27 @@ body.op-wide #opv{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px
 .fs-kpi .op-gbar{height:7px;margin-top:5px}
 @media(max-width:900px){body.op-wide{overflow:auto}body.op-wide main,body.op-wide #opv,.fs-body,.op-wrap,.op-flow3{height:auto;overflow:auto}.fs-mgr{grid-template-columns:1fr}.op-flow3{grid-template-columns:1fr}.fs-strip{grid-template-columns:repeat(2,1fr)}.op-mini{display:flex;overflow-x:auto}.op-mchip{min-width:96px;flex-shrink:0}}
 @media print{header,footer,.np,#fsBoard{display:none!important}.card{border:0}body{background:#fff}}
+
+/* ---- 工站操作模式：相容／雙鏡頭／混合備援 ---- */
+.station-mode{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:left}
+.station-mode-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.station-mode label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700}
+.station-mode select{min-width:190px;max-width:100%;border-color:var(--pri)}
+.station-mode-help{font-size:12px;line-height:1.5;color:var(--mut);margin-top:7px}
+.station-actions{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:9px}
+.station-actions a{font-size:12px;padding:7px 9px;min-width:0}
+.mode-tag{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;background:var(--pri2);color:var(--pri);border:1px solid var(--pri)}
+.mode-tag.compat{background:var(--warn2);color:var(--warn);border-color:var(--warn)}
+.mode-tag.hybrid{background:var(--ok2);color:var(--ok);border-color:var(--ok)}
+.compat-note{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--warn);background:var(--warn2);border-radius:12px;color:var(--ink);margin:10px 0}
+.compat-note .mut{color:#f4d58a}
+.fallback-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.fallback-actions button{min-height:54px;font-size:15px}
+.fallback-actions .fallback-start{background:var(--pri);color:#03211d}
+.fallback-actions .fallback-end{background:var(--warn);color:#231800}
+.fallback-caption{font-size:12px;color:var(--mut);margin-top:6px}
+.station-status-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+@media(max-width:520px){.station-mode select{width:100%}.fallback-actions{grid-template-columns:1fr}.station-actions a{flex:1}}
 </style>
 </head>
 <body>
@@ -774,13 +795,25 @@ async function qrTimerHub(){
     <p class="mut" style="margin-bottom:0">桌牌 QR 會依目前場次產生；各工站可填完工料號、站前初始備料（套）與 影像模型網址（填了就會寫進 QR，手機掃碼後自動載入 AI 品檢），同工站桌牌跨場次可通用。</p></div>
     <div class="card np"><details><summary>流程編輯器與分享碼 <span class="mut" style="font-weight:500">（點開編輯「本站 ➜ 下一站」連線）</span></summary><div id="fr" style="margin-top:10px"></div><div class="row"><button class="ghost" id="fa">＋ 新增連線</button><button id="fs">儲存流程</button><button class="ghost" id="fsh">分享</button></div><div id="fso"></div><div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><input id="fcode" placeholder="輸入別人給的分享碼" style="text-transform:uppercase;width:170px"><button class="ghost" id="fap">套用分享碼</button></div></details></div>`
     :`<div class="card np" style="padding:12px 16px"><div class="row" style="justify-content:space-between"><span style="font-weight:700">各工站桌牌 QR Code <span class="mut" style="font-weight:500">點選任意工站可直接進入計時</span></span><button id="pr" class="ghost" style="padding:6px 12px;font-size:13px">列印桌牌</button></div></div>`;
-  const cards=`<div class="grid">${sts.map(s=>{const pd=fl.filter(f=>(f.next_station_id||"").trim()===s).length,c=cf[s]??={},nm=(fl.find(f=>f.station_id.trim()===s)||{}).station_name||"";
+  const modeMeta={
+    compat:{name:"按鈕／QR 相容模式",tag:"compat",help:"沿用原本操作：作業員按「開始／完工」或掃 QR；本站手機鏡頭可協助拍照與 AI 品檢。適合目前已經用按鈕操作的工站。"},
+    dual:{name:"雙手機自動模式",tag:"",help:"兩支不同手機分工：進站手機自動開始，出站手機自動結束並做 AI 品檢。"},
+    hybrid:{name:"雙手機＋手動備援",tag:"hybrid",help:"平常由雙鏡頭自動觸發；相機失效或辨識不穩時，可在手機畫面手動開始／完工，不會卡住產線。"}
+  };
+  const cards=`<div class="grid">${sts.map(s=>{const pd=fl.filter(f=>(f.next_station_id||"").trim()===s).length,c=cf[s]??={},nm=(fl.find(f=>f.station_id.trim()===s)||{}).station_name||"",savedMode=modeMeta[c.mode]?c.mode:"compat",mode=isGuest()?"compat":savedMode;
     return`<div class="qc"><h3>${g}・${s}</h3><div class="mut">${nm?esc(nm)+" · ":""}${pd?"接收半成品":"起始站"}</div><div class="q" id="q_${s}"></div>
-    ${adm()?`<input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}">`:""}`:""}
-    <div class="row np" style="margin-top:8px;justify-content:center;gap:5px">
-      <a class="btn ghost" style="padding:6px 8px;font-size:12px" href="#/timer?${uCam(s,pd,"entry")}">📥 進站鏡頭</a>
-      <a class="btn" style="padding:6px 8px;font-size:12px" href="#/timer?${uCam(s,pd,"exit")}">📤 出站鏡頭</a>
-    </div><a class="btn np" style="margin-top:6px;padding:6px 10px;font-size:12px" href="#/timer?${u(s,pd)}">手動／QR 計時</a></div>`}).join("")}</div>`;
+    ${adm()?`<input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}>`:""}`:""}
+    <div class="station-mode">
+      <div class="station-mode-top"><label>本站操作模式 <select data-mode-st="${s}"><option value="compat" ${mode==="compat"?"selected":""}>按鈕／QR 相容模式</option><option value="dual" ${mode==="dual"?"selected":""} ${isGuest()?"disabled":""}>雙手機自動模式${isGuest()?"（需登入）":""}</option><option value="hybrid" ${mode==="hybrid"?"selected":""} ${isGuest()?"disabled":""}>雙手機＋手動備援${isGuest()?"（需登入）":""}</option></select></label><span class="mode-tag ${modeMeta[mode].tag}">${mode==="compat"?"保留舊操作":mode==="dual"?"自動感測":"可手動接管"}</span></div>
+      <div class="station-mode-help" data-mode-help="${s}">${modeMeta[mode].help}${isGuest()?" 訪客可使用相容模式；跨手機同步需兩支手機登入同一帳號。":""}</div>
+    </div>
+    <div class="station-actions">
+      <a class="btn ${mode==="compat"?"":"ghost"}" data-mode-action="compat" href="#/timer?${u(s,pd)}">${mode==="compat"?"進入按鈕／QR 計時":"相容操作"}</a>
+      <a class="btn ghost" data-mode-action="entry" href="#/timer?${uCam(s,pd,"entry")}${mode==="hybrid"?"&fallback=1":""}" style="${mode==="compat"?"display:none":""}">📥 進站手機</a>
+      <a class="btn ghost" data-mode-action="exit" href="#/timer?${uCam(s,pd,"exit")}${mode==="hybrid"?"&fallback=1":""}" style="${mode==="compat"?"display:none":""}">📤 出站手機</a>
+    </div>
+    <div class="mut" style="margin-top:7px;font-size:11px">QR 桌牌固定通往相容計時頁；可在上方選單調整本站模式。</div>
+    </div>`}).join("")}</div>`;
   $("#app").innerHTML=guestBar+quickTimer+flowCtl+cards;
   if($("#gOp0"))$("#gOp0").onclick=()=>{location.hash="#/operator"};
   if($("#gLogin"))$("#gLogin").onclick=()=>{setGuest(false);if(location.hash==="#/login")loginView();else location.hash="#/login"};
@@ -789,6 +822,25 @@ async function qrTimerHub(){
   $("#gScanBtn").onclick=async()=>{const b=$("#gScanBtn");b.disabled=1;try{await need("Html5Qrcode");if(T.cam){try{await T.cam.stop()}catch{}T.cam=null}T.cam=new Html5Qrcode("cam");await T.cam.start({facingMode:S.cam},{fps:10,qrbox:220},txt=>{const idx=txt.indexOf("#/timer?");if(idx>=0){location.hash=txt.slice(idx);return}const qs=(txt.split("?")[1]||"").split("#")[0],p=new URLSearchParams(qs);if(p.get("station")){location.hash="#/timer?"+p;return}toast("這不是工站桌牌 QR Code")});b.textContent="掃描中…"}catch{toast("相機無法啟動，請改用手動選擇工站");b.disabled=0}};
   const draw=()=>need("QRCode").then(()=>sts.forEach(s=>{const el=$("#q_"+s);if(!el)return;el.innerHTML="";const pd=fl.some(f=>(f.next_station_id||"").trim()===s);new QRCode(el,{text:`${base}#/timer?${u(s,pd)}`,width:140,height:140,correctLevel:QRCode.CorrectLevel.M})})).catch(()=>toast("QR Code 程式庫載入失敗，請檢查網路後重新整理"));draw();
   document.querySelectorAll(".qc input").forEach(i=>i.onchange=()=>{cf[i.dataset.s][i.dataset.k]=i.value.trim();save();draw()});
+  const MODE_META={
+    compat:{name:"按鈕／QR 相容模式",help:"沿用原本操作：作業員按「開始／完工」或掃 QR；本站手機鏡頭可協助拍照與 AI 品檢。適合目前已經用按鈕操作的工站。"},
+    dual:{name:"雙手機自動模式",help:"兩支不同手機分工：進站手機自動開始，出站手機自動結束並做 AI 品檢。"},
+    hybrid:{name:"雙手機＋手動備援",help:"平常由雙鏡頭自動觸發；相機失效或辨識不穩時，可在手機畫面手動開始／完工，不會卡住產線。"}
+  };
+  document.querySelectorAll("[data-mode-st]").forEach(sel=>sel.onchange=()=>{
+    const st=sel.dataset.modeSt,mode=MODE_META[sel.value]?sel.value:"compat";
+    cf[st]??={};cf[st].mode=mode;save();
+    const help=document.querySelector(`[data-mode-help="${st}"]`);if(help)help.textContent=MODE_META[mode].help;
+    const card=sel.closest(".qc"),tag=card&&card.querySelector(".mode-tag");
+    if(tag){tag.className="mode-tag "+(mode==="compat"?"compat":mode==="hybrid"?"hybrid":"");tag.textContent=mode==="compat"?"保留舊操作":mode==="dual"?"自動感測":"可手動接管"}
+    const links=card&&card.querySelectorAll("[data-mode-action]");links&&links.forEach(a=>{
+      const act=a.dataset.modeAction;
+      a.style.display=(act==="compat"||mode!=="compat")?"":"none";
+      if(act==="compat")a.textContent=mode==="compat"?"進入按鈕／QR 計時":"相容操作";
+      if(act==="entry"||act==="exit"){const pd=fl.some(f=>(f.next_station_id||"").trim()===st);const p=uCam(st,pd,act);if(mode==="hybrid")p.set("fallback","1");a.href="#/timer?"+p.toString()}
+    });
+    toast(`${st} 已切換為「${MODE_META[mode].name}」`);
+  });
   if($("#pr"))$("#pr").onclick=()=>print();
   if($("#fr")){let rw=fl.map(f=>({s:f.station_id.trim(),n:(f.next_station_id||"").trim(),nm:f.station_name||""}));
    const op=(v,e)=>`<option value="">${e?"（成品出口）":"—"}</option>`+Array.from({length:10},(_,i)=>{const t="ST"+String(i+1).padStart(2,"0");return`<option ${t==v?"selected":""}>${t}</option>`}).join("");
@@ -812,10 +864,13 @@ async function timerView(q){const g=q.group||S.group,st=(q.station||"").trim().t
   const preds=[...new Set(flN.filter(f=>f.n===st).map(f=>f.s))];
   const succ=[...new Set(flN.filter(f=>f.s===st&&f.n).map(f=>f.n))];
   const root=q.root==="1"||!preds.length,nx=succ[0]||"";
-  T={g,st,r,root,preds,succ,rn:q.rn||"",ri:+q.ri||0,lim:+q.lim||0,sub:+q.sub||0,dbIn:+q.sub||0,t0:0,lock:0,avail:root?Infinity:0,ready:0,n:0};
+  const stationCfg=(S.cfg[fk(g,r)]||{})[st]||{},stationMode=stationCfg.mode||"compat";
+  if(!["scan","btn"].includes(S.tmode))S.tmode="scan";
+  T={g,st,r,root,preds,succ,rn:q.rn||stationCfg.rn||"",ri:+(q.ri??stationCfg.ri)||0,lim:+(q.lim??stationCfg.lim)||0,sub:+(q.sub??stationCfg.sub)||0,dbIn:+(q.sub??stationCfg.sub)||0,t0:0,lock:0,avail:root?Infinity:0,ready:0,n:0,stationMode,compatSession:null};
   if(q.camera==="entry"||q.camera==="exit")return dualCameraView(q);
   $("#app").innerHTML=(isGuest()?`<div class="banner" style="background:var(--warn2);color:var(--warn);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>訪客／作業員模式：免登入使用計時與影像辨識</span><span class="row" style="gap:6px"><button id="gOp" class="ghost" style="padding:4px 10px;font-size:13px">分站看板</button><button id="gPick" class="ghost" style="padding:4px 10px;font-size:13px">桌牌／切換工站</button><button id="gLogin" class="ghost" style="padding:4px 10px;font-size:13px">管理者登入</button></span></div>`:"")+`<div id="tNotice" style="margin-bottom:10px"></div><div class="card" style="padding:10px 14px"><div class="row" style="justify-content:space-between;font-size:13px"><span id="tLiveBar" class="mut">全線同步中…</span><span id="tGoalBar" class="mut"></span></div></div><div class="card"><div class="row" style="justify-content:space-between"><div><b style="font-size:20px">${esc(g)}・${esc(st)}</b> <span class="mut">${r==="OFFICIAL"?"正式實作":"第 "+esc(r)+" 次測試"}${q.part?"｜料號 "+esc(q.part):""}</span></div><span class="row" style="gap:6px"><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/timer">桌牌／切換工站</a><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/operator?group=${encodeURIComponent(g)}&round=${encodeURIComponent(r)}&station=${encodeURIComponent(st)}">作業員看板</a></span></div>
-  <p class="mut" style="margin:6px 0 0">前置：${preds.join("、")||"原料直接進入（起始站）"}　送往：${esc(nx)||"成品出口"}</p></div>
+  <p class="mut" style="margin:6px 0 0">前置：${preds.join("、")||"原料直接進入（起始站）"}　送往：${esc(nx)||"成品出口"}</p>
+  <div class="station-status-line"><span class="mode-tag compat">${stationMode==="compat"?"按鈕／QR 相容模式":"相容備援入口"}</span><span class="mut">${stationMode==="compat"?"保留原本按鈕／QR 計時與單機鏡頭品檢。":stationMode==="hybrid"?"本站已設定雙手機＋手動備援；此頁保留舊式按鈕／QR 操作作為備援。":"本站已設定雙手機自動模式；此頁仍保留舊式按鈕／QR 相容操作。"}</span><a class="mut" href="#/timer" style="margin-left:auto">切換本站模式</a></div>${stationMode!=="compat"?`<div class="row" style="margin-top:8px;gap:6px"><a class="btn ghost" style="font-size:12px;padding:5px 9px" href="#/timer?${new URLSearchParams({group:g,station:st,round:r,camera:"entry",...(stationMode==="hybrid"?{fallback:"1"}:{})}).toString()}">📥 進站手機</a><a class="btn ghost" style="font-size:12px;padding:5px 9px" href="#/timer?${new URLSearchParams({group:g,station:st,round:r,camera:"exit",...(stationMode==="hybrid"?{fallback:"1"}:{})}).toString()}">📤 出站手機</a></div>`:""}</div>
   <div class="kpis"><div class="kpi" id="avCard"><b id="av">-</b><span id="avLbl">站前在製品（套）</span></div><div class="kpi"><b id="dn">0</b><span>本站累計完工</span></div><div class="kpi" id="scCard"><b id="sc">0</b><span>本站累計廢品</span></div>${T.rn?`<div class="kpi"><b id="rw">-</b><span>${esc(T.rn)} 剩餘（顆）</span></div>`:""}</div>${root||isGuest()?"":`<div class="card"><label class="mut">本站半成品 WIP 上限（超過時前站暫停送料） <select id="lm2">${LIMS}</select></label></div>`}
   <div class="card"><div class="row" style="justify-content:center;margin-bottom:6px"><button class="ghost" data-m="scan">掃碼切換</button><button class="ghost" data-m="btn">按鈕切換</button></div><div class="big" id="clk">00:00.0</div><button class="act" id="go" disabled>載入在製品狀態…</button>
   <div class="row" style="margin-top:10px"><label class="mut">不良／重工原因 <select id="df"><option value="">無（良品）</option><option>漏裝</option><option>裝錯零件</option><option>鬆動</option><option>刮傷</option><option>其他</option></select></label></div>
@@ -863,7 +918,7 @@ async function timerView(q){const g=q.group||S.group,st=(q.station||"").trim().t
   document.querySelectorAll("[data-qrp]").forEach(b=>b.onclick=()=>{const[tp,...rest]=b.dataset.qrp.split(":");sendReport(tp,rest.join(":"))});
   document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
   const ls=$("#lm2");if(ls)ls.onchange=async()=>{try{await upW(fk(T.g,T.r),T.st+"_LIMIT",{input_wip:+ls.value,output_wip:0});toast("✓ 上限已更新");refresh()}catch{toast("更新失敗")}};
-  camBind(()=>setMode(S.tmode));await setMode(S.tmode);refresh();tm=setInterval(refresh,3000);vInit(q)}
+  camBind(()=>setMode(S.tmode));await setMode(S.tmode);refresh();compatPollSession().catch(()=>{});T.compatPoll=setInterval(()=>compatPollSession().catch(()=>{}),1300);tm=setInterval(refresh,3000);vInit(q)}
 async function setMode(m){S.tmode=m;save();document.querySelectorAll("[data-m]").forEach(b=>{const on=b.dataset.m===m;b.style.background=on?"var(--pri)":"transparent";b.style.color=on?"#03211d":"var(--pri)"});
   $("#go").style.display=m==="btn"?"block":"none";$("#cam").style.display=m==="scan"?"block":"none";$("#hint").textContent=m==="scan"?"對準本站桌牌 QR：第一次掃＝開工，再掃＝完工（開工後 3 秒內防誤掃）":"按下方按鈕開工／完工，不需再掃碼";
   if(T.cam){try{await T.cam.stop()}catch{}T.cam=null}vCam(0)
@@ -896,13 +951,23 @@ function onScan(txt){const p=new URLSearchParams((txt.split("?")[1]||"").split("
 async function toggle(o){o=o&&(o.auto||o.btn)?o:{};if(T.busy)return;if(!o.btn&&Date.now()<T.lock)return;if(o.btn&&Date.now()<(T.btnLock||0))return;
   if(!T.t0){if(!T.ready){toast("正在同步在製品狀態，請稍候");return}
     if((!T.root&&T.avail<=0)||T.blk||T.rawE){beep(200,.3);toast(T.blk?"下游半成品已達上限，無法開工":T.rawE?"專屬零件已用完，請補料":"等料中（站前無在製品），無法開始計時");return}
-    T.t0=Math.max(o.t||Date.now(),T.tEnd||0);T.vWork=0;T.snap=T.root?0:T.avail;T.lock=Date.now()+3000;T.btnLock=Date.now()+250;beep(784);setTimeout(()=>beep(988),130);const b=$("#go");b.textContent="完工";b.className="act fin";b.disabled=false;$("#sts").textContent="";upW(fk(T.g,T.r),T.st+"_ACTIVE",{input_wip:1,output_wip:Math.floor(T.t0/1000)}).catch(()=>{});return}
+    T.t0=Math.max(o.t||Date.now(),T.tEnd||0);T.vWork=0;T.snap=T.root?0:T.avail;T.lock=Date.now()+3000;T.btnLock=Date.now()+250;
+    if(AU.s){try{const ss=await compatCreateSession(T.t0,o.btn?"BUTTON_START":"QR_SCAN");T.t0=new Date(ss.started_at).getTime();}catch(e){toast("已使用舊式本機計時；跨站自動交接未同步："+e.message)}}
+    beep(784);setTimeout(()=>beep(988),130);const b=$("#go");b.textContent="完工";b.className="act fin";b.disabled=false;$("#sts").textContent="";upW(fk(T.g,T.r),T.st+"_ACTIVE",{input_wip:1,output_wip:Math.floor(T.t0/1000)}).catch(()=>{});return}
   T.busy=1;const b=$("#go");if(b){b.disabled=true;b.textContent="上傳中…"}
   const t1=Math.max(o.t||Date.now(),T.t0+100),dur=+((t1-T.t0)/1000).toFixed(1),n=T.n+1,d=$("#df").value,pid=`${pre(T.r)}P${String(n).padStart(2,"0")}`;
   const ai=d?null:o.ai||(V.m?await vJudge():null),zr=d||(ai&&ai.k==="bg")?[]:await vZJudge(),zb=zr.find(x=>x.k==="ng"&&x.p>=S.vth),ng0=ai&&ai.k==="ng"&&ai.p>=S.vth,ng=ng0||!!zb,why=ng0?vWhy(ai.c):zb?`${zb.name}-${vWhy(zb.c)}`.slice(0,30):"",stt=d?"REWORK:"+d:ng?"REWORK:AI-"+why:"COMPLETED";
   if(ng){beep(220,.25);setTimeout(()=>beep(180,.35),280)}else{beep(523);setTimeout(()=>beep(659),130);setTimeout(()=>beep(784),260)}
-  try{await api("event","POST",{group_id:T.g,station_id:T.st,product_id:pid,start_time:new Date(T.t0).toISOString(),finish_time:new Date(t1).toISOString(),duration_sec:dur,status:stt,wip_before_start:T.snap,wip_after_finish:n});
-    if(ai||zr.length)vShow(ai||{c:"",p:0,k:"none",img:vSnap(vSrc())},pid,stt,zr);
+  const session=T.compatSession,finalPid=session?session.product_id:pid;
+  try{
+    const alreadySaved=session?await api(`event?station_session_id=eq.${encodeURIComponent(session.id)}&select=id`):[];
+    if(!alreadySaved.length)await api("event","POST",{...(session?{station_session_id:session.id}:{}),group_id:T.g,station_id:T.st,product_id:finalPid,start_time:new Date(T.t0).toISOString(),finish_time:new Date(t1).toISOString(),duration_sec:dur,status:stt,wip_before_start:T.snap,wip_after_finish:n});
+    if(session){
+      const qc={class_name:ai?.c||null,confidence:ai?.p??null,passed:!ng,reason:why||null,zones:zr.map(z=>({name:z.name,result:z.c,confidence:z.p,passed:z.k==="ok"}))};
+      try{await api(`station_sessions?id=eq.${encodeURIComponent(session.id)}`,"PATCH",{status:ng?"REWORK":"COMPLETED",finished_at:new Date(t1).toISOString(),qc_result:qc,updated_at:new Date().toISOString()});await dualHandoff(T.succ[0]||"",finalPid,t1)}catch(syncErr){toast("本站紀錄已保存，但下一站交接同步失敗："+syncErr.message)}
+      T.compatSession=null;
+    }
+    if(ai||zr.length)vShow(ai||{c:"",p:0,k:"none",img:vSnap(vSrc())},finalPid,stt,zr);
     try{const k=fk(T.g,T.r),x=await api(`station_wip?group_id=eq.${k}&station_id=eq.${T.st}&select=id`),body={input_wip:T.dbIn,output_wip:n,updated_at:new Date().toISOString()};
       x.length?await api(`station_wip?id=eq.${x[0].id}`,"PATCH",body):await api("station_wip","POST",{group_id:k,station_id:T.st,...body});
       upW(k,T.st+"_ACTIVE",{input_wip:0,output_wip:0}).catch(()=>{})}catch{}
@@ -971,6 +1036,43 @@ async function vZJudge(){const v=vSrc();if(!v||!V.zones||!V.zones.length)return[
       out.push({name:z.name,c:good?`顏色正確（${cName(c)}）`:`應為${cName(z.ref)}實為${cName(c)}`,p:1,k:good?"ok":"ng"});continue}
     const acc={};let n=0;for(let i=0;i<3;i++){try{(await m.predict(vZone(v,z))).forEach(x=>acc[x.className]=(acc[x.className]||0)+x.probability);n++}catch{}}
     if(n){const[c,s]=Object.entries(acc).sort((a,b)=>b[1]-a[1])[0];out.push({name:z.name,c,p:s/n,k:vKind(c)==="ok"?"ok":"ng"})}}return out}
+// ---- 相容模式的跨站交接：保留按鈕／QR 操作，同時接收前站交接的產品與開始時間 ----
+async function compatPollSession(){
+  if(T.dual||!T.g||!T.st||T.compatPollBusy||T.busy)return;
+  T.compatPollBusy=1;
+  try{
+    const row=await dualQueryActive();
+    if(row){
+      const isNew=!T.compatSession||String(T.compatSession.id)!==String(row.id);
+      T.compatSession=row;
+      if(isNew){
+        T.t0=new Date(row.started_at).getTime();T.tEnd=0;T.snap=T.root?0:Math.max(0,+T.avail||0);
+        const b=$("#go");if(b){b.textContent="完工（前站已交接）";b.className="act fin";b.disabled=false}
+        const clock=$("#clk");if(clock)clock.textContent="00:00.0";
+        upW(fk(T.g,T.r),T.st+"_ACTIVE",{input_wip:1,output_wip:Math.floor(T.t0/1000)}).catch(()=>{});
+        toast(row.source==="HANDOFF"?`前站已交接 ${row.product_id}，本站已從交接時間開始計時`:`已同步產品 ${row.product_id} 的計時`);
+      }
+      const b=$("#go");if(b&&T.t0){b.textContent="完工";b.className="act fin";b.disabled=false}
+    }else if(T.compatSession){
+      T.compatSession=null;T.t0=0;T.tEnd=Date.now();T.vArm=0;
+      const b=$("#go");if(b){b.textContent="開始";b.className="act";b.disabled=false}
+      const clk=$("#clk");if(clk)clk.textContent="00:00.0";
+      toast("本站計時已由其他裝置結束並同步");refresh();
+    }
+  }catch(e){
+    // 相容模式不依賴 station_sessions 才能操作；舊資料庫仍可沿用原計時。
+    if(!T.compatWarned&&/does not exist|schema cache|station_sessions/i.test(e.message||"")){T.compatWarned=1;const st=$("#sts");if(st)st.textContent="跨站自動交接尚未啟用；原本按鈕／QR 計時仍可正常使用。請管理員更新 dual_camera_setup.sql。"}
+  }finally{T.compatPollBusy=0}
+}
+async function compatCreateSession(startMs,source){
+  if(!AU.s)return null;
+  const current=await dualQueryActive();
+  if(current){T.compatSession=current;T.t0=new Date(current.started_at).getTime();return current}
+  const pid=dualNewProductId(),row={id:crypto.randomUUID(),group_id:T.g,round_id:String(T.r),station_id:T.st,product_id:pid,started_at:new Date(startMs).toISOString(),status:"IN_PROGRESS",source,updated_at:new Date().toISOString()};
+  await api("station_sessions","POST",row);
+  const active=await dualQueryActive();if(!active)throw Error("雲端尚未回傳本站計時紀錄");
+  T.compatSession=active;return active;
+}
 async function dualQueryActive(){
   const p=`station_sessions?group_id=eq.${encodeURIComponent(T.g)}&round_id=eq.${encodeURIComponent(T.r)}&station_id=eq.${encodeURIComponent(T.st)}&status=eq.IN_PROGRESS&select=*&order=created_at.desc&limit=1`;
   const rows=await api(p);return rows[0]||null;
@@ -989,28 +1091,30 @@ async function dualPollSession(){
       const p=$("#dualProduct");if(p)p.textContent=row.product_id;
       const tm0=$("#dualStarted");if(tm0)tm0.textContent=new Date(row.started_at).toLocaleString("zh-TW");
       const mb=$("#dualManualFinish");if(mb)mb.disabled=false;
+      const ms=$("#dualManualStart");if(ms)ms.disabled=true;
     }else if(T.dualSession){
       T.dualSession=null;T.dualNeedClear=true;
       const p=$("#dualProduct");if(p)p.textContent="等待下一件產品";
       const mb=$("#dualManualFinish");if(mb)mb.disabled=true;
+      const ms=$("#dualManualStart");if(ms)ms.disabled=false;
       dualStatus("上一件已完成，等待鏡頭重新看到空桌，再偵測下一件。","warn");
     }
   }catch(e){dualStatus("雲端同步失敗："+e.message,"bad")}
   finally{T.dualPollBusy=0}
 }
 function dualNewProductId(){const t=Date.now().toString(36).toUpperCase();return T.r==="OFFICIAL"?`P-${t}`:`TEST${T.r}-P-${t}`}
-async function dualStartSession(startMs){
+async function dualStartSession(startMs,source="CAMERA_ENTRY"){
   if(T.dualBusy||T.dualSession)return;T.dualBusy=1;
   try{
     const started=new Date(startMs||Date.now()).toISOString(),id=crypto.randomUUID(),product_id=dualNewProductId();
-    const row={id,group_id:T.g,round_id:String(T.r),station_id:T.st,product_id,started_at:started,status:"IN_PROGRESS",source:"CAMERA_ENTRY",updated_at:new Date().toISOString()};
+    const row={id,group_id:T.g,round_id:String(T.r),station_id:T.st,product_id,started_at:started,status:"IN_PROGRESS",source,updated_at:new Date().toISOString()};
     try{await api("station_sessions","POST",row)}catch(e){if(!/409|duplicate|unique/i.test(e.message))throw e}
     T.dualSession=await dualQueryActive();
     if(!T.dualSession)throw Error("雲端尚未回傳開工紀錄，請確認 SQL 更新及登入帳號");
     try{await upW(fk(T.g,T.r),T.st+"_ACTIVE",{input_wip:1,output_wip:Math.floor(new Date(T.dualSession.started_at).getTime()/1000)})}catch{}
     const p=$("#dualProduct");if(p)p.textContent=T.dualSession.product_id;
-    dualStatus(`✓ 已開工：${T.dualSession.product_id}｜開始時間 ${new Date(T.dualSession.started_at).toLocaleTimeString("zh-TW",{hour12:false})}`);
-    T.dualNeedClear=true;toast("進站感測成功，已開始計時");
+    dualStatus(`${source==="BUTTON_START"?"✓ 手動備援已開工":"✓ 進站感測成功"}：${T.dualSession.product_id}｜開始時間 ${new Date(T.dualSession.started_at).toLocaleTimeString("zh-TW",{hour12:false})}`);
+    T.dualNeedClear=true;toast(source==="BUTTON_START"?"手動備援已開始計時":"進站感測成功，已開始計時");
   }catch(e){dualStatus("開工寫入失敗："+e.message,"bad");toast("開工失敗："+e.message)}
   finally{T.dualBusy=0}
 }
@@ -1024,23 +1128,25 @@ async function dualUpdateWip(){
 }
 async function dualHandoff(nextStation,productId,finishMs){
   if(!nextStation)return;
-  const p=`station_sessions?group_id=eq.${encodeURIComponent(T.g)}&round_id=eq.${encodeURIComponent(T.r)}&station_id=eq.${encodeURIComponent(nextStation)}&status=eq.IN_PROGRESS&select=id&limit=1`;
+  const p=`station_sessions?group_id=eq.${encodeURIComponent(T.g)}&round_id=eq.${encodeURIComponent(T.r)}&station_id=eq.${encodeURIComponent(nextStation)}&status=eq.IN_PROGRESS&select=id,product_id,started_at&limit=1`;
   const current=await api(p),started=new Date(finishMs).toISOString();
   if(current.length){
-    await api(`station_sessions?id=eq.${current[0].id}`,"PATCH",{product_id:productId,started_at:started,source:"HANDOFF",updated_at:new Date().toISOString()});
+    if(String(current[0].product_id)!==String(productId))throw Error(`${nextStation} 已有產品 ${current[0].product_id} 作業中，為避免覆蓋資料，系統暫停自動交接`);
+    await api(`station_sessions?id=eq.${current[0].id}`,"PATCH",{started_at:started,source:"HANDOFF",updated_at:new Date().toISOString()});
   }else{
     await api("station_sessions","POST",{id:crypto.randomUUID(),group_id:T.g,round_id:String(T.r),station_id:nextStation,product_id:productId,started_at:started,status:"IN_PROGRESS",source:"HANDOFF",updated_at:new Date().toISOString()});
   }
   try{await upW(fk(T.g,T.r),nextStation+"_ACTIVE",{input_wip:1,output_wip:Math.floor(finishMs/1000)})}catch{}
 }
-async function dualFinishSession(force=false){
+async function dualFinishSession(manual=false){
   if(T.dualBusy||!T.dualSession||T.dualRole!=="exit")return;T.dualBusy=1;
-  const session=T.dualSession,finishMs=V.s0||Date.now();
+  const session=T.dualSession,finishMs=manual?Date.now():(V.s0||Date.now());
   dualStatus(`正在拍攝成品並進行 AI 品檢：${session.product_id}…`);
   try{
-    const ai=V.m?await vJudge():null,zr=await vZJudge(),manual=$("#dualReason")?.value||"";
-    const bad=!!force||!!manual||!ai||ai.k!=="ok"||ai.p<S.vth||zr.some(z=>z.k==="ng"&&z.p>=S.vth);
-    const why=manual||(force?"人工觸發－需覆核":!ai?"未取得影像模型":ai.k!=="ok"?vWhy(ai.c):ai.p<S.vth?"AI信心不足":(zr.find(z=>z.k==="ng"&&z.p>=S.vth)||{}).name||"區域檢查不符");
+    const ai=V.m?await vJudge():null,zr=await vZJudge();
+    const manualReason=$("#dualReason")?.value||"";
+    const bad=!!manualReason||!ai||ai.k!=="ok"||ai.p<S.vth||zr.some(z=>z.k==="ng"&&z.p>=S.vth);
+    const why=manualReason||(!ai?"未取得影像模型－需人工覆核":ai.k!=="ok"?vWhy(ai.c):ai.p<S.vth?"AI信心不足－需人工覆核":(zr.find(z=>z.k==="ng"&&z.p>=S.vth)||{}).name||"");
     const status=bad?`REWORK:AI-${String(why).slice(0,30)}`:"COMPLETED";
     const qc={class_name:ai?.c||null,confidence:ai?.p??null,passed:!bad,reason:why||null,zones:zr.map(z=>({name:z.name,result:z.c,confidence:z.p,passed:z.k==="ok"}))};
     const existing=await api(`event?station_session_id=eq.${encodeURIComponent(session.id)}&select=id`);
@@ -1051,13 +1157,16 @@ async function dualFinishSession(force=false){
     await api(`station_sessions?id=eq.${encodeURIComponent(session.id)}`,"PATCH",{status:bad?"REWORK":"COMPLETED",finished_at:new Date(finishMs).toISOString(),qc_result:qc,updated_at:new Date().toISOString()});
     const afterWip=await dualUpdateWip();
     await api(`event?station_session_id=eq.${encodeURIComponent(session.id)}`,"PATCH",{wip_after_finish:afterWip});
-    await dualHandoff(T.succ[0]||"",session.product_id,finishMs);
+    let handoffError="";
+    try{await dualHandoff(T.succ[0]||"",session.product_id,finishMs)}catch(handoffErr){handoffError=handoffErr.message||"下一站交接失敗"}
     const img=ai?.img||"";
     const panel=$("#dualQC");if(panel)panel.innerHTML=`<div class="vr ${bad?"ng":"ok"}">${img?`<img src="${img}" alt="成品品檢照片">`:""}<div><b>${bad?"不良／需重工":"良品通過"}</b><div>${esc(session.product_id)}｜${esc(why||ai?.c||"AI OK")}</div><div class="mut">AI 信心度：${ai?Math.round(ai.p*100)+"%":"未取得"}</div>${zr.map(z=>`<div class="mut">${z.k==="ok"?"✓":"✕"} ${esc(z.name)}：${esc(z.c)}</div>`).join("")}</div></div>`;
     T.dualSession=null;T.dualNeedClear=true;
+    const manualFinishBtn=$("#dualManualFinish");if(manualFinishBtn)manualFinishBtn.disabled=true;
+    const manualStartBtn=$("#dualManualStart");if(manualStartBtn)manualStartBtn.disabled=false;
     const p=$("#dualProduct");if(p)p.textContent="等待下一件產品";
-    dualStatus(`${bad?"⚠ 品檢未通過，已記錄重工":"✓ 品檢通過，本站已完工"}｜${session.product_id}${T.succ[0]?`｜已交接 ${T.succ[0]}`:"｜最後一站，產品完成"}`,bad?"bad":"");
-    toast(bad?"AI 品檢判定需重工":"完工與品檢成功，已自動交接下一站");
+    dualStatus(`${bad?"⚠ 品檢未通過，已記錄重工":"✓ 品檢通過，本站已完工"}｜${session.product_id}${handoffError?`｜交接提醒：${handoffError}`:T.succ[0]?`｜已交接 ${T.succ[0]}`:"｜最後一站，產品完成"}`,handoffError?"warn":bad?"bad":"");
+    toast(handoffError?"本站已完工，但下一站交接需要處理："+handoffError:bad?"AI 品檢判定需重工":"完工與品檢成功，已自動交接下一站");
   }catch(e){dualStatus("完工／品檢失敗："+e.message,"bad");toast("完工上傳失敗："+e.message)}
   finally{T.dualBusy=0}
 }
@@ -1077,12 +1186,13 @@ async function dualCameraView(q){
     $("#app").innerHTML=`<div class="card"><h2>雙手機雙鏡頭需要共用帳號</h2><p>兩支手機必須登入同一個帳號，才能透過 Supabase 同步「開工、完工、產品編號與品檢結果」。訪客模式各自使用不同識別，無法可靠地跨手機配對。</p><button id="dualLogin">登入同一個帳號</button><a class="btn ghost" href="#/timer" style="margin-left:8px">返回</a></div>`;
     $("#dualLogin").onclick=()=>{setGuest(false);location.hash="#/login"};return;
   }
-  T.dual=1;T.dualRole=q.camera;T.dualSession=null;T.dualNeedClear=q.camera==="exit"?false:true;T.dualSeenEmpty=false;T.dualBusy=0;S.tmode="dual";
+  T.dual=1;T.dualRole=q.camera;T.dualFallback=q.fallback==="1";T.dualSession=null;T.dualNeedClear=q.camera==="exit"?false:true;T.dualSeenEmpty=false;T.dualBusy=0;S.tmode="dual";
   const title=T.dualRole==="entry"?"📥 進站鏡頭｜自動開始計時":"📤 出站鏡頭｜自動結束＋AI 品檢";
   $("#app").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${title}</h2><div class="mut">${esc(T.g)}・${esc(T.st)}｜${T.r==="OFFICIAL"?"正式實作":"第 "+esc(T.r)+" 次測試"}</div></div><a class="btn ghost" href="#/timer">返回工站列表</a></div><p class="mut">此手機只負責本站的${T.dualRole==="entry"?"進站感測與開工":"出站感測、成品拍攝與 AI 品檢"}。另一支手機請選擇相反的鏡頭角色，並登入同一帳號。</p></div>
   <div id="dualStatus" class="banner">尚未啟動鏡頭。按下方按鈕允許使用相機。</div>
   <div class="kpis"><div class="kpi"><b id="dualProduct">等待產品</b><span>目前產品編號</span></div><div class="kpi"><b id="dualStarted">--</b><span>本站開始時間</span></div><div class="kpi"><b>${T.dualRole==="entry"?"START":"END + QC"}</b><span>此手機角色</span></div></div>
   <div class="card"><div style="max-width:560px;margin:auto"><video id="vv" playsinline muted style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#000"></video>${camBar()}<div class="row" style="justify-content:center;margin-top:12px"><button id="dualCamStart" class="act">啟動此手機鏡頭</button><button id="dualCamStop" class="ghost">停止鏡頭</button></div><p id="vl" class="vl" style="margin-top:12px">AI 模型載入中…</p></div></div>
+  ${T.dualFallback?`<div class="card"><h2>手動備援操作 <span class="mode-tag hybrid">混合備援已啟用</span></h2><p class="mut">正常情況由鏡頭自動觸發。相機失效、遮擋或辨識不穩時，可使用下方按鈕接管；系統仍會保留同一個產品編號與前後站交接。</p><div class="fallback-actions">${T.dualRole==="entry"?`<button id="dualManualStart" class="fallback-start">手動開始本站計時</button><div class="fallback-caption">按下後會建立本站 Session；鏡頭恢復後不會重複開工。</div>`:`<button id="dualManualFinish" class="fallback-end" disabled>手動完工＋AI 品檢</button><div class="fallback-caption">按下後以當下時間結束，仍會拍照並執行 AI 品檢；未取得模型時會標記需人工覆核。</div>`}</div></div>`:""}
   ${T.dualRole==="exit"?`<div class="card"><label>人工覆核（選填） <select id="dualReason"><option value="">依 AI 自動判定</option><option value="人工覆核-不良">人工判定不良／重工</option></select></label><div id="dualQC" style="margin-top:12px"></div></div>`:""}
   <div class="card"><div class="row" style="justify-content:space-between"><b>模型設定與訓練</b><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/train?group=${encodeURIComponent(T.g)}&round=${encodeURIComponent(T.r)}&station=${encodeURIComponent(T.st)}&camera=${T.dualRole}">訓練這支鏡頭的模型</a></div><details id="vd"><summary>AI 模型與相機設定 <span id="vst" class="mut">載入中</span></summary><p class="mut">此角色可使用自己的模型網址。進站鏡頭需要「空桌」與「有產品」能分辨；出站鏡頭需要「完成 OK」及各種不良類別。模型設定依鏡頭角色分開儲存。</p><div class="row"><input id="vmu" placeholder="留空使用此工站訓練頁模型；也可貼 Teachable Machine 網址" style="flex:1;min-width:220px"><button id="vml">載入</button><button id="vmc" class="ghost">清除網址</button></div><div class="row" style="margin-top:8px"><label class="mut">不良判定門檻 <select id="vth">${[.6,.7,.8,.9].map(v=>`<option value="${v}" ${(S.vth||.7)==v?"selected":""}>${v*100}%</option>`).join("")}</select></label><label class="mut">完成穩定秒數 <select id="vend">${[1.5,3,5,8].map(v=>`<option value="${v}" ${(S.vend||1.5)==v?"selected":""}>${v} 秒</option>`).join("")}</select></label><input id="vau" type="checkbox" style="display:none"></div><p id="vsm" class="mut" style="margin:8px 0 0"></p></details></div>`;
   camBind(async()=>{await vCam(0);await vCam(1)});
@@ -1090,11 +1200,12 @@ async function dualCameraView(q){
     await vCam(1);if(!V.s)return;
     $("#dualCamStart").textContent="鏡頭運作中";$("#dualCamStart").disabled=true;
     await dualPollSession();clearInterval(T.dualPoll);T.dualPoll=setInterval(dualPollSession,1300);
-    dualStatus("鏡頭已啟動，正在等待感測…");
+    dualStatus(T.dualFallback?"鏡頭已啟動；可自動感測，也可使用下方手動備援按鈕。":"鏡頭已啟動，正在等待感測…");
   };
-  $("#dualCamStop").onclick=async()=>{await vCam(0);clearInterval(T.dualPoll);$("#dualCamStart").disabled=false;$("#dualCamStart").textContent="重新啟動鏡頭";dualStatus("鏡頭已停止。")};
-  if($("#dualManualFinish"))$("#dualManualFinish").onclick=()=>{if(confirm("確定人工結束這件產品？系統會拍照送 AI 品檢，並以「需人工覆核／重工」記錄。"))dualFinishSession(true)};
-  await dualPollSession();vInit(q);
+  $("#dualCamStop").onclick=async()=>{await vCam(0);$("#dualCamStart").disabled=false;$("#dualCamStart").textContent="重新啟動鏡頭";dualStatus(T.dualFallback?"鏡頭已停止；雲端交接同步仍在背景運作，可使用手動備援。":"鏡頭已停止；雲端 Session 同步仍在背景運作。","warn")};
+  if($("#dualManualStart"))$("#dualManualStart").onclick=async()=>{const b=$("#dualManualStart");if(b.disabled)return;b.disabled=true;await dualStartSession(Date.now(),"BUTTON_START");await dualPollSession();if(!T.dualSession)b.disabled=false;};
+  if($("#dualManualFinish"))$("#dualManualFinish").onclick=()=>{if(confirm("確定現在手動完工？系統會立即拍攝並執行 AI 品檢；若無法取得模型，會標記需人工覆核。"))dualFinishSession(true)};
+  await dualPollSession();clearInterval(T.dualPoll);T.dualPoll=setInterval(dualPollSession,1300);vInit(q);
 }
 async function vLoop(g){while(V.live&&V.m&&V.gen===g&&$("#vl")){try{const v=vSrc();if(!T.busy&&v){const p=await V.m.predict(vIn(v)),now=Date.now();
     const t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)},k=a.p>=VMIN?a.k:"?";
@@ -1258,7 +1369,7 @@ function simView(){
 }
 addEventListener("message",e=>{if(e.data&&e.data.type==="sim-height"&&e.data.h){const f=$("#simFrame");if(f)f.style.height=Math.max(600,+e.data.h+24)+"px"}});
 // ---- 路由 ----
-function stop(){closeFS();clearInterval(tm);TR.cgen=(TR.cgen||0)+1;clearInterval(T.tick);clearInterval(T.dualPoll);if(TR.s){TR.s.getTracks().forEach(t=>t.stop());TR.s=null}TR.live=0;clearInterval(TR.iv);TR.iv=0;vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
+function stop(){closeFS();clearInterval(tm);TR.cgen=(TR.cgen||0)+1;clearInterval(T.tick);clearInterval(T.dualPoll);clearInterval(T.compatPoll);if(TR.s){TR.s.getTracks().forEach(t=>t.stop());TR.s=null}TR.live=0;clearInterval(TR.iv);TR.iv=0;vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
 function route(){stop();const[p0,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||""));
   const p=p0==="qr"?"timer":p0;
   if(p==="login"&&!AU.s)return loginView();

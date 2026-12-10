@@ -63,3 +63,15 @@ create unique index if not exists event_station_session_id_unique_idx
 
 grant select, insert, update on public.event to authenticated;
 notify pgrst, 'reload schema';
+
+
+-- 相容模式／混合備援：允許按鈕或 QR Code 作為本站開工來源。
+-- 只調整來源欄位的 CHECK 範圍，不刪除任何資料。
+alter table public.station_sessions
+  drop constraint if exists station_sessions_source_check;
+alter table public.station_sessions
+  add constraint station_sessions_source_check
+  check (source in ('CAMERA_ENTRY','HANDOFF','BUTTON_START','QR_SCAN'));
+
+-- 重新載入 PostgREST schema cache。
+notify pgrst, 'reload schema';
