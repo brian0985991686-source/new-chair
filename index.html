@@ -202,7 +202,7 @@ body.op-wide #opv{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px
 <body>
 <header><div class="bar">
   <div class="logo">智椅工坊<small>QR Code 智慧監控 × 組裝流程改良</small></div>
-  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/timer" data-v="timer">桌牌／計時</a><a href="#/train" data-v="train">訓練</a><a href="#/sim" data-v="sim">模擬</a><a href="datacenter.html" id="dcLink">資料中心</a></nav>
+  <nav id="nav"><a href="#/dashboard" data-v="dashboard">看板</a><a href="#/timer" data-v="timer">桌牌／計時</a><a href="#/train" data-v="train">訓練</a><a href="#/sim" data-v="sim">模擬</a><a href="https://brian0985991686-source.github.io/new-chair-database-/" id="dcLink">資料中心</a></nav>
   <div class="row" id="ctl">
     <select id="g" aria-label="組別"></select><select id="r" aria-label="場次"></select>
     <button id="lk" class="ghost" title="帳號">帳號</button><span class="mut"><i class="dot"></i>每 3 秒同步</span>
@@ -216,7 +216,7 @@ body.op-wide #opv{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px
 // ================= ★ Supabase 設定：只要改這兩行 ★ =================
 const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
 const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
-const DATA_CENTER_URL = "data_center_ui_redesign.html";
+const DATA_CENTER_URL = "https://brian0985991686-source.github.io/new-chair-database-/";
 // =====================================================================
 // ---- 帳號（Supabase Auth：Email＋密碼）與訪客模式（僅開放計時＋影像辨識，數據上傳 Supabase）----
 const AU={s:JSON.parse(localStorage.ie2auth||"null"),g:localStorage.ie2guest==="1"};
@@ -1418,9 +1418,7 @@ function route(){stop();const[p0,qs]=(location.hash||"#/dashboard").slice(2).spl
   document.querySelectorAll("nav a").forEach(a=>{a.style.display=isGuest()&&!["operator","timer"].includes(a.dataset.v)?"none":"";a.classList.toggle("on",a.dataset.v===v)});$("#ctl").style.display=timing?"none":"flex";
   $("#lk").textContent=isGuest()?"訪客模式":AU.s?(AU.s.email||"帳號").split("@")[0]:"管理者登入";$("#g").value=S.group;$("#r").value=S.round;
   v==="dashboard"?dashView():v==="operator"?operatorView(q):v==="train"?trainView(q):v==="sim"?simView():timerView(q)}
-$("#dcLink").href=DATA_CENTER_URL;
-$("#dcLink").href=DATA_CENTER_URL;
-$("#dcLink").onclick=e=>{if(!AU.s||isGuest()){e.preventDefault();toast("資料中心需要一般管理員帳號登入")}};
+const dcLink=$("#dcLink"); dcLink.href=DATA_CENTER_URL; dcLink.target="_self"; dcLink.removeAttribute("onclick"); dcLink.onclick=null;
 $("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
 $("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">正式實作</option>';
 $("#g").onchange=e=>{S.group=e.target.value;save();const f=$("#simFrame");if(f&&f.contentWindow){f.contentWindow.postMessage({type:"sim-sync",group:S.group,round:S.round},"*");return}route()};
