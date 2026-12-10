@@ -87,8 +87,8 @@ const DATA_CENTER_URL = "請部署 Data Center 後，把新的 GitHub Pages 網�
 // ---- 帳號（Supabase Auth：Email＋密碼）。登入後每個帳號只看得到自己的資料 ----
 const AU={s:JSON.parse(localStorage.ie2auth||"null")};
 const auSave=s=>{AU.s=s;s?localStorage.ie2auth=JSON.stringify(s):localStorage.removeItem("ie2auth")};
-const auFrom=j=>({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:j.user&&j.user.email,uid:j.user&&j.user.id});
-const auMsg=j=>{const m=String(j.msg||j.error_description||j.message||j.error||"");return /invalid login|invalid_credentials|invalid_grant/i.test(m+(j.error_code||""))?"帳號或密碼錯誤":/already registered|already exists|user_already/i.test(m)?"這個 Email 已經註冊過了，請直接登入":/not confirmed/i.test(m)?"這個帳號還沒驗證 Email：請到 Supabase 關閉「Confirm email」，或去信箱點驗證連結":/password/i.test(m)?"密碼至少要 6 個字":/rate limit/i.test(m)?"太頻繁了，請等一分鐘再試":/signups? not allowed|disabled/i.test(m)?"Supabase 後台關閉了註冊，請到 Authentication 打開":/email/i.test(m)&&/invalid/i.test(m)?"Email 格式不正確":m||"失敗，請再試一次"};
+const auFrom=j=>({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:j.user&&j.user.email,uid:j.user&&j.user.id,isAnonymous:!!(j.user&&(j.user.is_anonymous||j.user.app_metadata&&j.user.app_metadata.provider==="anonymous"))});
+const auMsg=j=>{const m=String(j.msg||j.error_description||j.message||j.error||"");return /invalid login|invalid_credentials|invalid_grant/i.test(m+(j.error_code||""))?"帳號或密碼錯誤":/already registered|already exists|user_already/i.test(m)?"這個 Email 已經註冊過了，請直接登入":/not confirmed/i.test(m)?"這個帳號還沒驗證 Email：請到 Supabase 關閉「Confirm email」，或去信箱點驗證連結":/password/i.test(m)?"密碼至少要 6 個字":/rate limit/i.test(m)?"太頻繁了，請等一分鐘再試":/anonymous.*(disabled|not allowed)|anonymous sign.?ins?.*(disabled|not allowed)/i.test(m)?"Supabase 尚未開放訪客登入：請到 Authentication → Sign In / Providers，啟用 Anonymous Sign-Ins":/signups? not allowed|disabled/i.test(m)?"Supabase 後台關閉了註冊，請到 Authentication 打開":/email/i.test(m)&&/invalid/i.test(m)?"Email 格式不正確":m||"失敗，請再試一次"};
 async function auPost(path,body,t){const r=await fetch(`${SB}/auth/v1/${path}`,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json",...(t?{Authorization:"Bearer "+t}:{})},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch{}if(!r.ok)throw Object.assign(Error(auMsg(j)),{auth:r.status>=400&&r.status<500});return j}
 async function tok(){const s=AU.s;if(!s)return null;if(Date.now()<s.exp-60000)return s.at;
   return tok.p??=auPost("token?grant_type=refresh_token",{refresh_token:s.rt}).then(j=>{const n=auFrom(j);auSave(n);return n.at}).catch(e=>{if(e.auth){auSave(null);toast("登入已過期，請重新登入");route()}return s.at}).finally(()=>tok.p=null)}
@@ -459,23 +459,32 @@ function loginView(){document.querySelectorAll("nav a").forEach(a=>a.classList.r
   <p class="mut" style="margin-top:0">登入後，計時紀錄、桌牌設定、AI 照片和模型都會存在你的帳號裡，換一台手機或電腦登入就看得到。<b>同一組的手機請用同一個帳號登入</b>，登入一次之後會記住。</p>
   <label class="mut">Email<input id="le" type="email" autocomplete="username" style="width:100%;margin:4px 0 10px" placeholder="例如 g01@gmail.com"></label>
   <label class="mut">密碼（至少 6 個字）<input id="lp" type="password" autocomplete="current-password" style="width:100%;margin:4px 0 12px"></label>
-  <div class="row"><button id="lin" style="flex:1">登入</button><button id="lsu" class="ghost" style="flex:1">註冊新帳號</button></div><p id="lmsg" class="mut" style="margin:10px 0 0;color:var(--warn)"></p></div>`;
+  <div class="row"><button id="lin" style="flex:1">登入</button><button id="lsu" class="ghost" style="flex:1">註冊新帳號</button></div>
+  <div style="display:flex;align-items:center;gap:10px;margin:15px 0 10px;color:var(--mut)"><span style="height:1px;background:var(--line);flex:1"></span><small>或</small><span style="height:1px;background:var(--line);flex:1"></span></div>
+  <button id="lguest" class="ghost" style="width:100%;border-color:var(--ok);color:var(--ok)">👤 以訪客身分進入</button>
+  <p class="mut" style="font-size:12px;margin:8px 0 0">訪客可使用完整生產功能，系統不會記錄 Gmail；會以匿名 UUID 保存自己的紀錄。清除瀏覽器資料或登出後，訪客身分無法找回。</p>
+  <p id="lmsg" class="mut" style="margin:10px 0 0;color:var(--warn)"></p></div>`;
   const go=async su=>{const email=$("#le").value.trim(),password=$("#lp").value,m=$("#lmsg");if(!email||!password)return m.textContent="請輸入 Email 和密碼";m.textContent=su?"註冊中…":"登入中…";
     try{let j;if(su){j=await auPost("signup",{email,password});if(!j.access_token){m.textContent="✓ 已註冊。Supabase 寄了一封驗證信，請先到信箱點連結後再登入（或請照說明關閉 Confirm email）";return}}
       else j=await auPost("token?grant_type=password",{email,password});
       auSave(auFrom(j));m.textContent="✓ 登入成功，同步設定中…";await pullSet();toast("✓ 歡迎，"+email);route()}catch(e){m.textContent=e.message}};
-  $("#lin").onclick=()=>go(0);$("#lsu").onclick=()=>go(1);$("#lp").onkeydown=e=>{if(e.key==="Enter")go(0)}}
+  const guest=async()=>{const b=$("#lguest"),m=$("#lmsg");b.disabled=true;m.textContent="正在建立訪客身分…";
+    try{const j=await auPost("signup",{data:{display_name:"訪客"}});if(!j.access_token||!j.user||!j.user.id)throw Error("Supabase 沒有建立訪客工作階段。請確認已啟用 Anonymous Sign-Ins。");
+      const s=auFrom(j);if(!s.isAnonymous)throw Error("Supabase 回傳的不是匿名使用者，請確認 Anonymous Sign-Ins 設定。");
+      auSave(s);m.textContent="✓ 訪客進入成功，正在同步個人設定…";await pullSet();toast("✓ 已進入訪客模式");route()
+    }catch(e){m.textContent=e.message;b.disabled=false}};
+  $("#lin").onclick=()=>go(0);$("#lsu").onclick=()=>go(1);$("#lguest").onclick=guest;$("#lp").onkeydown=e=>{if(e.key==="Enter")go(0)}}
 // ---- 路由 ----
 function stop(){clearInterval(tm);TR.cgen=(TR.cgen||0)+1;clearInterval(T.tick);if(TR.s){TR.s.getTracks().forEach(t=>t.stop());TR.s=null}TR.live=0;clearInterval(TR.iv);TR.iv=0;vCam(0);V.live=0;V.gen=(V.gen||0)+1;if(T.cam){T.cam.stop().catch(()=>{});T.cam=null}}
 function route(){stop();if(!AU.s)return loginView();const[p,qs]=(location.hash||"#/dashboard").slice(2).split("?"),q=Object.fromEntries(new URLSearchParams(qs||"")),v=["dashboard","qr","timer","train"].includes(p)?p:"dashboard";
   if(v!=="timer"){if(q.group&&/^G\d+$/i.test(q.group))S.group=q.group.toUpperCase();if(q.round)S.round=q.round.toUpperCase();save()}
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));$("#ctl").style.display=v==="timer"?"none":"flex";
-  $("#lk").textContent=AU.s?"👤 "+AU.s.email.split("@")[0]:"👤 登入";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():v==="train"?trainView(q):timerView(q)}
+  $("#lk").textContent=AU.s?(AU.s.isAnonymous?"👤 訪客模式":"👤 "+((AU.s.email||"使用者").split("@")[0])):"👤 登入";$("#g").value=S.group;$("#r").value=S.round;v==="dashboard"?dashView():v==="qr"?qrView():v==="train"?trainView(q):timerView(q)}
 $("#dcLink").onclick=e=>{e.preventDefault();if(!DATA_CENTER_URL||DATA_CENTER_URL.startsWith("請部署")){toast("請先在程式碼中填入新的 Data Center 網址");return}window.open(DATA_CENTER_URL,"_blank","noopener")};
 $("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
 $("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">🧪 第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">🏆 正式實作</option>';
 $("#g").onchange=e=>{S.group=e.target.value;save();route()};$("#r").onchange=e=>{S.round=e.target.value;save();route()};
-$("#lk").onclick=async()=>{if(!AU.s)return route();if(!confirm(`目前登入：${AU.s.email}\n要登出嗎？`))return;const t=AU.s.at;auSave(null);AU.ready=0;SYNC.forEach(k=>delete S[k]);Object.assign(S,{cfg:{},arch:{},mat:{},vm:{},thr:1.5,vth:.7,vau:false});localStorage.ie2=JSON.stringify(S);auPost("logout",{},t).catch(()=>{});toast("已登出");route()};
+$("#lk").onclick=async()=>{if(!AU.s)return route();const who=AU.s.isAnonymous?"訪客模式":(AU.s.email||"使用者");if(!confirm(`目前身分：${who}\n登出後，訪客身分將無法再次登入並取回原資料。確定登出嗎？`))return;const t=AU.s.at;auSave(null);AU.ready=0;SYNC.forEach(k=>delete S[k]);Object.assign(S,{cfg:{},arch:{},mat:{},vm:{},thr:1.5,vth:.7,vau:false});localStorage.ie2=JSON.stringify(S);auPost("logout",{},t).catch(()=>{});toast("已登出");route()};
 addEventListener("hashchange",route);(async()=>{if(AU.s){await tok();if(AU.s)await pullSet()}route()})();
 </script>
 </body>
