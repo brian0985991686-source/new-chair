@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智椅工坊 · 數位孿生模擬工廠</title>
+<style>
+/* VOICE 工程看板：冷靜、精準，數字先行
+   IDEA  與 index.html 同一套暗色控制室，產線是一張俯視配置圖
+   PICTURE 動態工廠配置圖：工站狀態燈 + 半成品托盤
+   COLOUR 黑底、青綠為運轉、紅為阻塞、黃為斷料
+   LAYOUT 上：資料來源與參數；中：模擬工廠；下：緩衝分析、AI × 碳排、輸出 */
+:root{color-scheme:dark;--bg:#07090a;--card:#101514;--ink:#e8f1ee;--mut:#8aa098;--line:#1f2b28;--pri:#2dd4bf;--pri2:#0f2e29;--bad:#f87171;--bad2:#2a1214;--warn:#fbbf24;--warn2:#2b2108;--ok:#4ade80;--ok2:#0f2a1a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.logo{font-weight:800;font-size:18px;margin-right:auto}.logo small{display:block;font-size:11px;font-weight:500;color:var(--mut)}
+select,input,button{font:inherit;color:inherit}
+select,input{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 9px;min-height:36px}
+input[type=number]{width:74px}input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--pri)}
+button,.btn{background:var(--pri);color:#03211d;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:40px}
+button.ghost{background:transparent;color:var(--pri);border:1px solid var(--pri)}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+main{max-width:1100px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(22px,3.4vw,32px);line-height:1.15;margin:4px 0 6px;text-wrap:balance}
+.lede{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.kpi b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mut)}.kpi.good b{color:var(--ok)}.kpi.bad b{color:var(--bad)}
+.banner{padding:10px 14px;border-radius:12px;background:var(--pri2);color:var(--pri);font-weight:600;margin:10px 0}.banner.bad{background:var(--bad2);color:var(--bad)}.banner.warn{background:var(--warn2);color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mut{color:var(--mut);font-size:13px}
+.tw,.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
+td input[type=number]{width:64px}td input.nm{width:130px}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--bad);color:#fff;margin-left:6px}
+.sb{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);min-width:160px}.sb i{display:block;height:100%}
+.lg{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12px;color:var(--mut)}.lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.quick>div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}.quick b{font-size:13px}.quick input[type=number]{width:62px;min-height:32px;padding:4px 6px}.quick .e{border-style:dashed}
+.tabs{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:12px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--mut);min-height:36px;padding:6px 12px}.tabs button.on{background:var(--pri);color:#03211d}
+#fac{position:relative;height:300px;min-width:620px}#fac canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.figs h3{font-size:13px;margin:0 0 4px;color:var(--mut);font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:4px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-120%);display:none}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.cmp>div{border:1px solid var(--line);border-radius:14px;padding:12px}.cmp h3{margin:0 0 6px;font-size:14px}
+.hb{display:grid;grid-template-columns:7.5em 1fr 5.5em;gap:8px;align-items:center;font-size:13px;margin:5px 0}.hb .t{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.hb .t i{display:block;height:100%;border-radius:0 4px 4px 0}.hb b{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:8px}summary{cursor:pointer;color:var(--pri);font-weight:600}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;overflow-x:auto;max-height:260px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw}#toast.on{opacity:1}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
+@media(max-width:600px){.logo small{display:none}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo">🪑 智椅工坊 · 數位孿生<small>用實測數據跑虛擬產線：半成品要放多少、AI 影像辨識能減多少碳</small></div>
+  <a class="btn ghost" href="index.html" style="text-decoration:none;color:var(--pri);border:1px solid var(--pri);background:transparent">← 回看板</a>
+</div></header>
+<main>
+<h1>模擬工廠：先在電腦裡試，再上產線</h1>
+<p class="lede">載入同學實際掃 QR 的工時，系統自動算出每站的平均時間與變異，再用離散事件模擬跑上百次，找出「中間要放幾個半成品才不會卡住」，並比較有無 AI 影像辨識時的報廢與碳排。</p>
+
+<div class="card">
+  <h2>1. 資料來源 <span class="mut" id="srcInfo">目前：示範情境</span></h2>
+  <div class="row">
+    <span class="mut">示範情境</span>
+    <div class="tabs" id="presets"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <span class="mut">實測數據</span>
+    <select id="g" aria-label="組別"></select><select id="r" aria-label="場次"></select>
+    <button id="ld">從 Supabase 載入</button>
+    <label class="btn ghost" style="border:1px solid var(--pri);color:var(--pri);background:transparent;display:inline-flex;align-items:center">匯入看板 CSV<input id="csv" type="file" accept=".csv,text/csv" hidden></label>
+  </div>
+  <div id="fitMsg"></div>
+</div>
+
+<div class="card">
+  <h2>2. 模擬工廠 <span class="row"><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="aiOn"> AI 影像辨識</label><button id="play" class="ghost">⏸ 暫停</button><button id="rst" class="ghost">⟲ 重播</button><select id="spd" aria-label="播放速度"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option><option value="30">×30</option></select></span></h2>
+  <div class="scroll"><div id="fac"><canvas id="cv"></canvas></div></div>
+  <input id="tl" type="range" min="0" max="1000" value="0" style="width:100%;min-height:0;padding:0;border:0;background:none;accent-color:var(--pri)" aria-label="時間軸">
+  <div class="row" id="clock" style="font-variant-numeric:tabular-nums;font-weight:600"></div>
+  <div style="margin-top:4px"><span class="lg"><i style="background:var(--pri)"></i>作業中</span><span class="lg"><i style="background:var(--bad)"></i>阻塞（做好了放不下）</span><span class="lg"><i style="background:var(--warn)"></i>等料</span><span class="lg"><i style="background:#c08a4a"></i>半成品</span><span class="lg"><i style="background:var(--bad);border-radius:50%"></i>做錯的件</span></div>
+  <div class="quick" id="quick"></div>
+  <div id="verdict"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="tw"><table id="res"></table></div>
+</div>
+
+<div class="card">
+  <h2>3. 詳細參數 <span class="mut">改任一格會自動重跑</span></h2>
+  <div class="tw"><table id="stT"></table></div>
+  <p class="mut" style="margin:6px 0">CT＝平均作業秒數；CV＝變異係數（標準差÷平均，0 代表每次都一樣）；新人＝第 n 件耗時 = CT × 首件倍率 × n<sup>log₂(學習率)</sup>，最低回到 CT。</p>
+  <div class="tw"><table id="edT"></table></div>
+  <p class="mut" style="margin:6px 0">緩衝容量＝兩站之間最多可放幾個半成品（滿了上游就「阻塞」）；預置＝開工前先放好的半成品數。</p>
+  <div class="row" style="margin-top:8px">
+    <label class="mut">模擬時間 <input id="H" type="number" min="0" step="5"> 分（0＝做完為止）</label>
+    <label class="mut">投入 <input id="N" type="number" min="0"> 套（0＝不限）</label>
+    <label class="mut">重複次數 <input id="R" type="number" min="1" max="500"></label>
+    <label class="mut">亂數種子 <input id="seed" type="number" min="1"></label>
+  </div>
+</div>
+
+
+
+<div class="card">
+  <h2>4. 半成品要放多少？ <span class="row"><select id="swE" aria-label="分析哪個緩衝"></select><select id="swM" aria-label="分析方式"><option value="init">預置半成品數</option><option value="cap">緩衝容量</option></select><button id="sw">開始分析</button></span></h2>
+  <div id="swOut"><p class="mut">選一個緩衝，按「開始分析」：系統會把該處的數量從 0 一路加上去，每個數值都重跑多次取平均。</p></div>
+</div>
+
+<div class="card" id="bomCard">
+  <h2>5. 零件表與碳足跡 <span class="row"><button id="bAdd" class="ghost">＋ 新增零件</button><button id="bDemo" class="ghost">還原示範值</button><button id="bExp" class="ghost">匯出 CSV</button><label class="btn ghost" style="border:1px solid var(--pri);color:var(--pri);background:transparent;display:inline-flex;align-items:center">匯入 CSV<input id="bImp" type="file" accept=".csv,text/csv" hidden></label></span></h2>
+  <p class="mut" style="margin-top:0">每一列是一種零件：填單重、材料的碳排係數（kgCO₂e/kg，請查環境部「碳足跡排放係數」資料集並寫在來源欄），以及它在每一站裝幾個。「重做報廢」是 AI 抓到錯誤、當站拆掉重做時，這個零件有幾成不能再用（可回收再裝就填 0）。</p>
+  <div class="tw"><table id="bomT"></table></div>
+  <div id="bomSum" style="margin-top:10px"></div>
+  <p class="mut" id="bomMsg"></p>
+  <details><summary>計算方式</summary><p class="mut">單件碳排（g）＝單重（g）× 係數（kgCO₂e/kg）。<br>每張椅子碳足跡＝Σ（單件碳排 × 各站用量）。終檢才發現做錯 → 整張椅子報廢 → 損失＝每張椅子碳足跡。<br>AI 在第 i 站當場抓到 → 只拆第 i 站剛裝上去的零件重做 → 損失＝Σ（單件碳排 × 第 i 站用量 × 重做報廢比例）。前面各站的零件不受影響。</p></details>
+</div>
+<div class="card">
+  <h2>6. AI 影像辨識 × 報廢碳排</h2>
+  <div class="row">
+    <label class="mut">即時檢出率 <input id="aD" type="number" min="0" max="100"> %</label>
+    <label class="mut">提示後失誤下降 <input id="aP" type="number" min="0" max="100"> %</label>
+    <label class="mut">當站重工耗時 <input id="aR" type="number" min="0" max="300"> % CT</label>
+    <label class="mut">人工終檢檢出率 <input id="qD" type="number" min="0" max="100"> %</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label class="mut">推估年產量 <input id="yr" type="number" min="0" step="1000"> 套</label>
+  </div>
+  <p class="mut">碳排全部由上方「零件表」計算。沒有 AI：做錯的件一路流到最後，終檢才發現，整張椅子報廢，損失＝整張椅子所有零件的碳排；漏檢的流到客戶手上。有 AI：每站拍照比對，當場發現就當站拆掉重做，只損失這一站剛裝上、而且拆了不能再用的零件；即時提示也讓下一件更少出錯。</p>
+  <div id="aiOut"></div>
+</div>
+
+<div class="card">
+  <h2>7. 輸出結果 <span class="row"><button id="cp" class="ghost">複製 JSON</button><button id="sv">儲存到 Supabase（sim_result）</button></span></h2>
+  <p class="mut">儲存後，看板（index.html）會在該組別顯示最新的模擬建議。若尚未建立 sim_result 資料表，先在 Supabase SQL Editor 執行 sim_result.sql。</p>
+  <details><summary>查看要儲存的內容</summary><pre id="js"></pre></details>
+</div>
+<div class="card mut" style="font-size:13px">
+  <b style="color:var(--ink)">模型說明</b>：離散事件模擬（Law, 2015）。每站作業時間採 Gamma 分配（平均＝CT、變異係數＝CV；CV＝1 即指數分配）；緩衝滿時上游做完放不下即「阻塞」（blocking after service）。WIP 以「套當量」計（四組椅腳各算 ¼ 套），並以利特爾法則 WIP＝TH×FT 自我檢核。引擎已用兩站指數產線的理論解驗證：緩衝 0/1/2/5 時產出率理論值 0.667/0.750/0.800/0.875，模擬值 0.667/0.751/0.801/0.875。示範情境的錯誤率、碳足跡與 7 站作業時間是假設值，請以實測取代。
+</div>
+</main>
+<footer>資料僅用於流程改善，作業員不具名、不做個人績效評比。</footer>
+<div id="toast"></div>
+<script>
+// 智椅工坊 數位孿生：離散事件模擬引擎（DES）
+// 工站 = 多位作業員的服務台；緩衝 = 有容量的半成品區（滿了就「阻塞」上游，空了就「飢餓」下游）
+function mkRng(seed){let a=seed>>>0||1;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(u===0)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function gamma(r,k){if(k<1){return gamma(r,k+1)*Math.pow(r(),1/k)}const d=k-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=gauss(r);v=1+c*x}while(v<=0);v=v*v*v;const u=r();if(u<1-0.0331*x*x*x*x)return d*v;if(Math.log(u)<0.5*x*x+d*(1-v+Math.log(v)))return d*v}}
+// 平均 m、變異係數 cv 的 Gamma 分配（cv=1 即指數分配，cv=0 為固定值）
+function sampleT(r,m,cv){if(!(cv>0))return m;const k=1/(cv*cv);return m*gamma(r,k)/k}
+function learnF(st,n){if(!st.newbie)return 1;const b=Math.log2(Math.min(1,Math.max(.5,st.lr||1)));return Math.max(1,(st.f0||1)*Math.pow(n,b))}
+
+function simulate(cfg){
+  const S=cfg.stations,E=cfg.edges,n=S.length,r=mkRng(cfg.seed||1);
+  const H=cfg.horizon>0?cfg.horizon:Infinity,N=cfg.N>0?cfg.N:Infinity;
+  const ai=cfg.ai||{on:false},qcD=cfg.qcDetect??0.8,chairC=cfg.chairCarbon||0,partScrap=cfg.partScrap??0.3;
+  const ins=S.map(()=>[]),out=S.map(()=>null);
+  const ed=E.map((e,i)=>({...e,i,q:[],cap:Math.max(e.cap|0,e.init|0),area:0,max:0,last:0,blk:[]}));
+  ed.forEach(e=>{ins[e.to].push(e);out[e.from]=e});
+  const srcs=S.map((s,i)=>i).filter(i=>!ins[i].length);
+  // 權重：每個來源件 = 1/來源數 套，合併後 = 1 套 → WIP 以「套當量」計
+  const w=new Array(n).fill(0);srcs.forEach(i=>w[i]=1/srcs.length);
+  const order=topo();order.forEach(i=>{if(ins[i].length)w[i]=ins[i].reduce((a,e)=>a+w[e.from],0)});
+  const cS=chairC/n;
+  const st=S.map((s,i)=>({srv:Array.from({length:Math.max(1,s.servers|0)},(_,k)=>({k,s:'idle',since:0,seg:0,rw:false,it:null,chk:false})),busy:0,blk:0,done:0,rel:0,rw:0,err:0}));
+  let t=0,wip=0,wipA=0,lastT=0,good=0,scrap=0,esc=0,exitW=0,ftSum=0,goodFT=0,goodW=0,cRw=0,cScrap=0,lastExit=0;
+  const heap=[];const push=x=>{heap.push(x);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p].t<=heap[i].t)break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+  const pop=()=>{const top=heap[0],x=heap.pop();if(heap.length){heap[0]=x;let i=0;for(;;){let l=2*i+1,rr=l+1,m=i;if(l<heap.length&&heap[l].t<heap[m].t)m=l;if(rr<heap.length&&heap[rr].t<heap[m].t)m=rr;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
+  const rec=cfg.record?[]:null,svc=cfg.record?[]:null,mv=cfg.record?[]:null;
+  function topo(){const deg=S.map((_,i)=>ins[i].length),q=S.map((_,i)=>i).filter(i=>!deg[i]),o=[];while(q.length){const i=q.shift();o.push(i);const e=out[i];if(e&&--deg[e.to]===0)q.push(e.to)}return o}
+  function adv(nt){wipA+=wip*(nt-lastT);lastT=nt;t=nt}
+  function lvl(e,d){e.area+=e.q.length*(t-e.last);e.last=t;if(d===-1)return e.q.shift();if(d&&typeof d==='object'){e.q.push(d);if(mv)mv.push({t,e:e.i,def:d.def})}if(e.q.length>e.max)e.max=e.q.length}
+  // 預置半成品：時間 0 就在緩衝區
+  ed.forEach(e=>{for(let k=0;k<(e.init|0);k++){e.q.push({w:w[e.from],ws:0,def:false});wip+=w[e.from]}e.max=e.q.length});
+  function snap(){if(!rec)return;rec.push({t,s:st.map(x=>{let b=0,k=0;x.srv.forEach(v=>{if(v.s==='busy')b++;else if(v.s==='blocked')k++});return[b,k]}),q:ed.map(e=>e.q.length),g:good,x:scrap+esc,w:wip})}
+  function tryStart(i){
+    const s=S[i],x=st[i];
+    for(const v of x.srv){
+      if(v.s!=='idle')continue;
+      if(t>=H)return;
+      let it;
+      if(!ins[i].length){if(x.rel>=N)return;x.rel++;it={w:w[i],ws:w[i]*t,def:false};wip+=w[i]}
+      else{if(ins[i].some(e=>!e.q.length&&!e.blk.length))return;it={w:0,ws:0,def:false};const up=[];
+        for(const e of ins[i]){let p;
+          if(e.q.length){p=lvl(e,-1);up.push(e)}
+          else{const u=e.blk.shift();p=u.it;if(mv)mv.push({t,e:e.i,def:p.def,direct:1});u.it=null;st[e.from].blk+=t-u.since;u.s='idle';up.push(e.from)}
+          it.w+=p.w;it.ws+=p.ws;it.def=it.def||p.def}
+        x.done++;v.s='busy';v.since=t;v.seg=t;v.rw=false;v.it=it;v.chk=false;
+        push({t:t+sampleT(r,s.ct,s.cv)*learnF(s,x.done),i,v});
+        up.forEach(u=>typeof u==='number'?tryStart(u):unblock(u));continue}
+      x.done++;v.s='busy';v.since=t;v.seg=t;v.rw=false;v.it=it;v.chk=false;
+      push({t:t+sampleT(r,s.ct,s.cv)*learnF(s,x.done),i,v});
+    }
+  }
+  function unblock(e){
+    while(e.blk.length&&e.q.length<e.cap){const v=e.blk.shift();lvl(e,v.it);v.it=null;st[e.from].blk+=t-v.since;v.s='idle';tryStart(e.from)}
+  }
+  function finish(i,v){
+    const s=S[i],x=st[i];
+    if(svc)svc.push({i,k:v.k,t0:v.seg,t1:t,rw:v.rw,def:!!v.it.def});
+    if(!v.chk){
+      v.chk=true;const pe=(s.p||0)*(ai.on?1-(ai.prevent||0):1);
+      if(r()<pe){x.err++;
+        if(ai.on&&r()<(ai.detect??.9)){x.rw++;cRw+=cfg.stLoss?(cfg.stLoss[i]||0):cS*partScrap;v.seg=t;v.rw=true;push({t:t+sampleT(r,s.ct,s.cv)*(ai.rework??.5),i,v});return}
+        v.it.def=true}
+    }
+    x.busy+=t-v.since;const it=v.it,e=out[i];
+    if(!e){wip-=it.w;exitW+=it.w;ftSum+=it.w*t-it.ws;lastExit=t;
+      let kd='good';if(it.def){if(r()<qcD){scrap++;cScrap+=chairC;kd='scrap'}else{esc++;kd='esc'}}else{good++;goodFT+=it.w*t-it.ws;goodW+=it.w}if(mv)mv.push({t,out:kd,i})
+      v.it=null;v.s='idle';tryStart(i);return}
+    if(e.q.length<e.cap){lvl(e,it);v.it=null;v.s='idle';tryStart(e.to);tryStart(i)}
+    else{v.s='blocked';v.since=t;e.blk.push(v);if(e.cap===0)tryStart(e.to)}
+  }
+  // tryStart 透過閉包被呼叫，以上重新指派即生效
+  order.forEach(i=>tryStart(i));snap();
+  let evs=0;
+  while(heap.length){
+    const ev=pop();if(ev.t>H)break;adv(ev.t);finish(ev.i,ev.v);evs++;
+    if(rec&&(!rec.length||rec[rec.length-1].t!==t||rec.length<200000))snap();
+    if(evs>2e6)break;
+  }
+  const T=H<Infinity?H:t;adv(Math.max(t,T));
+  // 收尾：結算仍在作業／阻塞中的時間
+  st.forEach(x=>x.srv.forEach(v=>{if(v.s==='busy')x.busy+=T-v.since;else if(v.s==='blocked')x.blk+=T-v.since}));
+  ed.forEach(e=>lvl(e,0));
+  const res={T,good,scrap,esc,out:good+scrap+esc,wipAvg:wipA/T,ft:exitW?ftSum/exitW:0,goodFT:goodW?goodFT/goodW:0,
+    th:exitW/T,goodTH:good/T,lastExit,carbonScrap:cScrap,carbonRework:cRw,carbon:cScrap+cRw,
+    wipEnd:wip,
+    stations:S.map((s,i)=>{const x=st[i],c=x.srv.length*T;return{name:s.name,busy:x.busy/c,blocked:x.blk/c,starved:Math.max(0,1-(x.busy+x.blk)/c),done:x.done,rw:x.rw,err:x.err}}),
+    edges:ed.map(e=>({from:e.from,to:e.to,avg:e.area/T,max:e.max,end:e.q.length})),rec,svc,mv};
+  return res;
+}
+function replicate(cfg,R){
+  const keys=['T','good','scrap','esc','out','wipAvg','ft','goodFT','th','goodTH','carbon','carbonScrap','carbonRework','lastExit'];
+  const acc={},sq={};keys.forEach(k=>{acc[k]=0;sq[k]=0});let st=null,ed=null;
+  for(let k=0;k<R;k++){const x=simulate({...cfg,seed:(cfg.seed||1)*7919+k*104729,record:false});
+    keys.forEach(q=>{acc[q]+=x[q];sq[q]+=x[q]*x[q]});
+    if(!st){st=x.stations.map(s=>({...s}));ed=x.edges.map(e=>({...e}))}
+    else{x.stations.forEach((s,i)=>['busy','blocked','starved','rw','err'].forEach(q=>st[i][q]+=s[q]));x.edges.forEach((e,i)=>{ed[i].avg+=e.avg;ed[i].max=Math.max(ed[i].max,e.max)})}}
+  const m={},ci={};keys.forEach(q=>{m[q]=acc[q]/R;const v=Math.max(0,sq[q]/R-m[q]*m[q])*R/Math.max(1,R-1);ci[q]=1.96*Math.sqrt(v/R)});
+  st.forEach(s=>['busy','blocked','starved','rw','err'].forEach(q=>s[q]/=R));ed.forEach(e=>e.avg/=R);
+  return{...m,ci,stations:st,edges:ed,R};
+}
+
+
+</script>
+<script>
+{
+// ================= ★ Supabase 設定：只要改這兩行 ★ =================
+const SB  = "https://ydjuacvsvtjdvzspjzta.supabase.co";            // ← 換成你的 Project URL
+const KEY = "sb_publishable_vu3knewmfXqu2MQD-BDf8g_kBSUZssA";      // ← 換成你的 Publishable key
+// =====================================================================
+// 帳號：沿用看板（index.html）的登入；沒登入就先回看板登入
+if(!localStorage.ie2auth)location.replace("index.html");
+const simTok=async()=>{let s;try{s=JSON.parse(localStorage.ie2auth)}catch{}if(!s)return null;if(Date.now()<s.exp-60000)return s.at;
+  try{const r=await fetch(`${SB}/auth/v1/token?grant_type=refresh_token`,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.rt})});if(r.ok){const j=await r.json();const n={...s,at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};localStorage.ie2auth=JSON.stringify(n);return n.at}if(r.status<500){localStorage.removeItem("ie2auth");location.replace("index.html")}}catch{}return s.at};
+const api=async(p,m="GET",b)=>{const r=await fetch(`${SB}/rest/v1/${p}`,{method:m,headers:{apikey:KEY,Authorization:"Bearer "+((await simTok())||KEY),"Content-Type":"application/json",Prefer:"return=minimal"},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status+" "+(await r.text()).slice(0,120));return m==="GET"?r.json():null};
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=t=>{const e=$("#toast");e.textContent=t;e.className="on";clearTimeout(toast.t);toast.t=setTimeout(()=>e.className="",2800)};
+const f1=(x,d=1)=>x==null||!isFinite(x)?"--":(+x).toFixed(d),pct=x=>f1(x*100,0)+"%";
+const mmss=s=>{s=Math.max(0,Math.round(s));return`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`};
+const st=(name,ct,o={})=>({name,ct,cv:.25,servers:1,p:.02,newbie:false,f0:2,lr:.85,...o});
+const chain=(n,cap,init=[])=>Array.from({length:n-1},(_,i)=>({from:i,to:i+1,cap,init:init[i]||0}));
+const BASE={H:0,N:0,R:30,seed:1,ai:{detect:.9,prevent:.3,rework:.5},qcDetect:.8,chairCarbon:3,partScrap:.3,year:10000};
+const PRE={
+ abc:{label:"ABC 範例：B 是新人 20 秒",f:()=>({...BASE,H:60,stations:[st("A",10,{cv:.2}),st("B",20,{cv:.2}),st("C",10,{cv:.2})],edges:chain(3,3),sweep:1})},
+ abcL:{label:"ABC＋新人學習曲線",f:()=>({...BASE,H:60,stations:[st("A",10,{cv:.2}),st("B（新人）",10,{cv:.2,newbie:true,f0:2,lr:.85}),st("C",10,{cv:.2})],edges:chain(3,3),sweep:1})},
+ g02:{label:"現行 9 站（G02 第 2 次實測）",f:()=>({...BASE,N:4,R:100,stations:[51.7,45.5,47.3,50.7,59.7,64.0,40.0,54.4,40.7].map((c,i)=>st(`ST0${i+1}`,c)),edges:chain(9,1),measured:{span:666.9,src:"企畫書表 2"},sweep:5})},
+ s7:{label:"改良 7 站（作業時間為預估）",f:()=>({...BASE,N:20,stations:[st("ASM1",70),st("ASM2",70),st("ASM3",70),st("ASM4",70),st("ASM5 椅架",45),st("站6 椅桿",55),st("站7 品檢包裝",60)],edges:[0,1,2,3].map(i=>({from:i,to:4,cap:2,init:0})).concat([{from:4,to:5,cap:2,init:0},{from:5,to:6,cap:2,init:0}]),sweep:5})}
+};
+let M,cur="abc",last=null,rep=null,swRes=null,aiRes=null,src="示範情境：";
+$("#presets").innerHTML=Object.entries(PRE).map(([k,p])=>`<button data-p="${k}">${p.label}</button>`).join("");
+$("#presets").onclick=e=>{const b=e.target.closest("[data-p]");if(b)load(b.dataset.p)};
+$("#g").innerHTML=Array.from({length:25},(_,i)=>`<option>G${String(i+1).padStart(2,"0")}</option>`).join("");
+$("#r").innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">第 ${i+1} 次測試</option>`).join("")+'<option value="OFFICIAL">正式實作</option>';
+try{const s=JSON.parse(localStorage.ie2||"{}");if(s.group)$("#g").value=s.group;if(s.round)$("#r").value=s.round}catch{}
+
+function load(k){cur=k;M=PRE[k].f();src="示範情境："+PRE[k].label;document.querySelectorAll("#presets button").forEach(b=>b.classList.toggle("on",b.dataset.p===k));$("#fitMsg").innerHTML="";render()}
+function render(){
+  $("#srcInfo").textContent="目前："+src;
+  $("#stT").innerHTML=`<tr><th>工站<th>CT 秒<th>CV<th>人數<th>錯誤率 %<th>新人<th>首件倍率<th>學習率 %${M.stations.some(s=>s.n)?"<th>樣本數":""}</tr>`+M.stations.map((s,i)=>`<tr>
+   <td><input class="nm" data-s="${i}" data-k="name" value="${esc(s.name)}" aria-label="工站名稱"><td><input type="number" step="0.1" min="0.1" data-s="${i}" data-k="ct" value="${s.ct}"><td><input type="number" step="0.05" min="0" max="2" data-s="${i}" data-k="cv" value="${s.cv}">
+   <td><input type="number" min="1" max="9" data-s="${i}" data-k="servers" value="${s.servers}"><td><input type="number" step="0.5" min="0" max="100" data-s="${i}" data-k="p" data-x="100" value="${+(s.p*100).toFixed(2)}">
+   <td><input type="checkbox" data-s="${i}" data-k="newbie" ${s.newbie?"checked":""} aria-label="新人"><td><input type="number" step="0.1" min="1" max="5" data-s="${i}" data-k="f0" value="${s.f0}"><td><input type="number" step="1" min="50" max="100" data-s="${i}" data-k="lr" data-x="100" value="${Math.round(s.lr*100)}">${s.n?`<td>${s.n}`:M.stations.some(s=>s.n)?"<td>":""}</tr>`).join("");
+  $("#edT").innerHTML=`<tr><th>緩衝<th>容量<th>預置</tr>`+M.edges.map((e,i)=>`<tr><td>${esc(M.stations[e.from].name)} → ${esc(M.stations[e.to].name)}<td><input type="number" min="0" max="999" data-e="${i}" data-k="cap" value="${e.cap}"><td><input type="number" min="0" max="999" data-e="${i}" data-k="init" value="${e.init}"></tr>`).join("");
+  $("#quick").innerHTML=M.stations.map((s,i)=>`<div><b>${esc(s.name)}</b><label class="mut">CT <input type="number" step="0.5" min="0.1" data-s="${i}" data-k="ct" value="${s.ct}"> 秒</label><label class="mut">人數 <input type="number" min="1" max="9" data-s="${i}" data-k="servers" value="${s.servers}"></label><label class="mut"><input type="checkbox" data-s="${i}" data-k="newbie" ${s.newbie?"checked":""}> 新人</label></div>`).join("")
+    +M.edges.map((e,i)=>`<div class="e"><b>${esc(M.stations[e.from].name)}→${esc(M.stations[e.to].name)}</b><label class="mut">預置 <input type="number" min="0" max="999" data-e="${i}" data-k="init" value="${e.init}"></label><label class="mut">容量 <input type="number" min="0" max="999" data-e="${i}" data-k="cap" value="${e.cap}"></label></div>`).join("");
+  $("#aiOn").checked=!!M.aiOn;
+  $("#H").value=M.H;$("#N").value=M.N;$("#R").value=M.R;$("#seed").value=M.seed;
+  $("#aD").value=M.ai.detect*100;$("#aP").value=M.ai.prevent*100;$("#aR").value=M.ai.rework*100;$("#qD").value=M.qcDetect*100;$("#yr").value=M.year;
+  bomRender();
+  $("#swE").innerHTML=M.edges.map((e,i)=>`<option value="${i}">${esc(M.stations[e.from].name)} → ${esc(M.stations[e.to].name)}</option>`).join("");
+  $("#swE").value=Math.min(M.sweep??0,M.edges.length-1);
+  swRes=null;$("#swOut").innerHTML='<p class="mut">選一個緩衝，按「開始分析」：系統會把該處的數量從 0 一路加上去，每個數值都重跑多次取平均。</p>';
+  run();
+}
+const cfg=(o={})=>({stations:M.stations,edges:M.edges,horizon:M.H*60,N:M.N,seed:M.seed,ai:{...M.ai,on:!!M.aiOn},qcDetect:M.qcDetect,...(()=>{const c=bomCalc();return{chairCarbon:c.total,stLoss:c.loss}})(),...o});
+function sync(){document.querySelectorAll("[data-k]").forEach(el=>{if(el===document.activeElement)return;const o=el.dataset.s!=null?M.stations[+el.dataset.s]:el.dataset.e!=null?M.edges[+el.dataset.e]:null;if(!o)return;const k=el.dataset.k;
+  if(el.type==="checkbox")el.checked=!!o[k];else if(k!=="name")el.value=el.dataset.x?+(o[k]*+el.dataset.x).toFixed(2):o[k]})}
+$("#aiOn").onchange=e=>{M.aiOn=e.target.checked;rerun()};
+let rt;const rerun=()=>{clearTimeout(rt);rt=setTimeout(run,250)};
+document.addEventListener("change",e=>{const t=e.target,k=t.dataset.k;if(!k)return;
+  const o=t.dataset.s!=null?M.stations[+t.dataset.s]:t.dataset.e!=null?M.edges[+t.dataset.e]:null;if(!o)return;
+  if(t.type==="checkbox")o[k]=t.checked;else if(k==="name"){o[k]=t.value.trim()||o[k];$("#swE").options[0]&&render();return}
+  else{let v=+t.value;if(!isFinite(v))return;if(t.dataset.x)v/=+t.dataset.x;if(k==="servers"||k==="cap"||k==="init")v=Math.max(0,Math.round(v));o[k]=v}
+  rerun()});
+[["#H","H"],["#N","N"],["#R","R"],["#seed","seed"]].forEach(([id,k])=>$(id).onchange=e=>{M[k]=Math.max(k==="R"||k==="seed"?1:0,+e.target.value||0);rerun()});
+[["#aD","detect",100],["#aP","prevent",100],["#aR","rework",100]].forEach(([id,k,x])=>$(id).onchange=e=>{M.ai[k]=Math.max(0,+e.target.value||0)/x;rerun()});
+[["#qD","qcDetect",100],["#yr","year",1]].forEach(([id,k,x])=>$(id).onchange=e=>{M[k]=Math.max(0,+e.target.value||0)/x;rerun()});
+
+// ---------- 主模擬 ----------
+function run(){
+  if(!M.H&&!M.N){M.N=20;$("#N").value=20}
+  last=simulate({...cfg(),record:true});rep=replicate(cfg(),M.R);
+  const bi=rep.stations.reduce((b,s,i,a)=>s.busy>a[b].busy?i:b,0);
+  const k=(v,l,c="")=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`;
+  const m=M.measured;let vd="";
+  if(m){const d=(rep.lastExit-m.span)/m.span;vd=`<div class="banner ${Math.abs(d)<.1?"":"warn"}">孿生驗證：模擬做完 ${rep.good+rep.scrap+rep.esc>0?f1(rep.out,0):"-"} 套平均需 ${mmss(rep.lastExit)}（±${f1(rep.ci.lastExit,0)} 秒），實測 ${mmss(m.span)}（${esc(m.src)}），誤差 ${d>0?"+":""}${f1(d*100)}%。${Math.abs(d)<.1?"模型可信，可以拿來試新方案。":"誤差偏大：檢查 CV、站間搬運或暖線時間。"}</div>`}
+  const s=rep.stations,blk=s.map((x,i)=>[x.blocked,i]).sort((a,b)=>b[0]-a[0])[0],stv=s.map((x,i)=>[x.starved,i]).filter(([,i])=>i>bi).sort((a,b)=>b[0]-a[0])[0];
+  vd+=`<div class="banner bad">瓶頸：${esc(M.stations[bi].name)}，作業中比例 ${pct(s[bi].busy)}。${blk&&blk[0]>.15?` 上游 ${esc(M.stations[blk[1]].name)} 有 ${pct(blk[0])} 的時間做好卻放不下（阻塞）。`:""}${stv&&stv[0]>.15?` 下游 ${esc(M.stations[stv[1]].name)} 有 ${pct(stv[0])} 的時間在等料。`:""}</div>`;
+  $("#verdict").innerHTML=vd;
+  $("#kpis").innerHTML=k(f1(rep.good,1)+" 套","良品產出（平均）")+k(f1(rep.goodTH*3600,1),"產出率 套/小時")+k(f1(rep.wipAvg,2)+" 套","平均在製品 WIP")+k(mmss(rep.ft),"平均流程時間 FT")
+   +k(f1(rep.th*rep.ft,2),"檢核 TH×FT（應≈WIP）",Math.abs(rep.th*rep.ft-rep.wipAvg)<.05*rep.wipAvg+.05?"good":"bad")+k(f1(rep.scrap,1)+" / "+f1(rep.esc,1),"報廢 / 流出不良",rep.scrap+rep.esc>0?"bad":"")+k(f1(rep.carbon,2),"不良造成碳排 kgCO₂e");
+  $("#res").innerHTML=`<tr><th>工站<th style="text-align:left">時間分配<th>作業中<th>阻塞<th>飢餓<th>錯誤件</tr>`+s.map((x,i)=>`<tr><td>${esc(M.stations[i].name)}${i===bi?'<span class="tag">瓶頸</span>':""}<td style="text-align:left"><div class="sb" title="作業 ${pct(x.busy)}・阻塞 ${pct(x.blocked)}・飢餓 ${pct(x.starved)}"><i style="width:${x.busy*100}%;background:var(--pri)"></i><i style="width:${x.blocked*100}%;background:var(--bad)"></i><i style="width:${x.starved*100}%;background:var(--warn)"></i></div><td>${pct(x.busy)}<td>${pct(x.blocked)}<td>${pct(x.starved)}<td>${f1(x.err,1)}</tr>`).join("")
+   +`<tr><th>緩衝<th style="text-align:left">平均存量<th>最多<th colspan=3></tr>`+rep.edges.map(e=>`<tr><td>${esc(M.stations[e.from].name)} → ${esc(M.stations[e.to].name)}<td style="text-align:left">${f1(e.avg,2)} 個<td>${e.max}<td colspan=3></tr>`).join("");
+  aiRun();sync();startAnim();out();
+}
+
+// ---------- 動畫工廠 ----------
+const cv=$("#cv"),tl=$("#tl");let pos=[],playing=false,t0=0,ft=0,SV={},bnI=0;
+const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function layout(){const S=M.stations;
+  const d=S.map(()=>0);for(let k=0;k<S.length;k++)M.edges.forEach(e=>d[e.to]=Math.max(d[e.to],d[e.from]+1));
+  const cols=Math.max(...d)+1,byc=Array.from({length:cols},()=>[]);d.forEach((c,i)=>byc[c].push(i));
+  const rows=Math.max(...byc.map(c=>c.length));$("#fac").style.height=Math.max(300,rows*150+90)+"px";$("#fac").style.minWidth=Math.max(340,cols*170+150)+"px";
+  pos=S.map((_,i)=>({c:d[i],r:byc[d[i]].indexOf(i),n:byc[d[i]].length,cols,rows}));
+  SV={};(last.svc||[]).forEach(s=>(SV[s.i*100+s.k]??=[]).push(s));
+  const sp=M.stations.reduce((a,s)=>a+s.ct,0)/M.stations.length,opts=[1,2,5,10,30];$("#spd").value=opts.reduce((b,o)=>Math.abs(sp/o-2)<Math.abs(sp/b-2)?o:b,5);
+  bnI=rep.stations.reduce((b,s,i,a)=>s.busy>a[b].busy?i:b,0)}
+const bs=(a,t,key="t")=>{let lo=0,hi=a.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(a[m][key]<=t){r=m;lo=m+1}else hi=m-1}return r};
+function snapAt(t){const R=last.rec;return R[Math.max(0,bs(R,t))]}
+function drawAt(t){
+  const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;cv.width=W*dp;cv.height=H*dp;const g=cv.getContext("2d");g.scale(dp,dp);
+  if(!pos.length)return;const sn=snapAt(t),css=getComputedStyle(document.documentElement),C=v=>css.getPropertyValue(v).trim();
+  const PRI=C("--pri"),BAD=C("--bad"),WARN=C("--warn"),INK=C("--ink"),MUT=C("--mut"),LINE=C("--line"),WOOD="#c08a4a";
+  // 地板
+  g.fillStyle="#0b100f";g.fillRect(0,0,W,H);g.strokeStyle="#121a18";g.lineWidth=1;for(let x=0;x<W;x+=28){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=28){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  const L=70,Rm=110,cols=pos[0].cols,cw=(W-L-Rm)/cols,bw=Math.min(132,cw*.7),bh=104;
+  const X=i=>L+pos[i].c*cw+cw/2,Y=i=>{const p=pos[i];return 24+(H-48)*(p.r+.5)/p.n};
+  const box=(x,y,s,col,def)=>{g.fillStyle=col;g.fillRect(x-s/2,y-s/2,s,s);g.strokeStyle="rgba(0,0,0,.45)";g.lineWidth=1;g.strokeRect(x-s/2+.5,y-s/2+.5,s-1,s-1);g.beginPath();g.moveTo(x-s/2,y);g.lineTo(x+s/2,y);g.stroke();if(def){g.fillStyle=BAD;g.beginPath();g.arc(x+s/2-1,y-s/2+1,3.5,0,7);g.fill()}};
+  const belt=(x1,y1,x2,y2,on)=>{g.lineCap="round";g.strokeStyle="#1b2523";g.lineWidth=14;g.beginPath();g.moveTo(x1,y1);g.bezierCurveTo((x1+x2)/2,y1,(x1+x2)/2,y2,x2,y2);g.stroke();
+    g.strokeStyle="#2a3835";g.lineWidth=10;g.setLineDash([4,8]);g.lineDashOffset=on?-(t*6%12):0;g.stroke();g.setLineDash([])};
+  const bez=(x1,y1,x2,y2,u)=>{const mx=(x1+x2)/2,a=1-u;return[a*a*a*x1+3*a*a*u*mx+3*a*u*u*mx+u*u*u*x2,a*a*a*y1+3*a*a*u*y1+3*a*u*u*y2+u*u*u*y2]};
+  g.textAlign="center";g.textBaseline="middle";
+  const BU=e=>M.edges.filter(x=>x.to===e.to).length>1?.3:.5;
+  // 原料區
+  const srcs=M.stations.map((_,i)=>i).filter(i=>!M.edges.some(e=>e.to===i));
+  srcs.forEach(i=>{const y=Y(i);belt(L*.45,y,X(i)-bw/2,y,true);g.fillStyle="#1d2826";g.fillRect(6,y-16,40,32);for(let a=0;a<4;a++)box(16+(a%2)*14,y-7+Math.floor(a/2)*14,11,"#7d6a52");});
+  g.fillStyle=MUT;g.font="11px system-ui,sans-serif";g.fillText("原料",26,Y(srcs[0])-26);
+  // 輸送帶 + 半成品堆
+  const half=Math.max(1,Math.min(6,M.stations.reduce((a,s)=>a+s.ct,0)/M.stations.length*.25));
+  M.edges.forEach((e,j)=>{const x1=X(e.from)+bw/2,y1=Y(e.from),x2=X(e.to)-bw/2,y2=Y(e.to),q=sn.q[j],cap=e.cap,full=cap>0&&q>=cap;
+    belt(x1,y1,x2,y2,sn.s[e.to][0]>0);
+    const[mx,my]=bez(x1,y1,x2,y2,BU(e)),n=Math.min(q,16),per=4,s=11;
+    g.fillStyle="rgba(16,21,20,.85)";g.strokeStyle=full?BAD:LINE;g.lineWidth=1.5;g.beginPath();g.roundRect(mx-30,my-34,60,48,6);g.fill();g.stroke();
+    for(let a=0;a<n;a++)box(mx-19+(a%per)*12.5,my+4-Math.floor(a/per)*12.5,s,WOOD,false);
+    g.font="600 11px system-ui,sans-serif";g.fillStyle=full?BAD:INK;g.fillText(q>16?`${q} 個`:`${q}/${cap}`,mx,my+24);if(full){g.fillStyle=BAD;g.fillText("滿",mx+40,my-28)}});
+  // 移動中的件
+  const MV=last.mv||[];for(let a=Math.max(0,bs(MV,t-half));a<MV.length&&MV[a].t<=t;a++){const m=MV[a],u=(t-m.t)/half;if(u<0||u>1)continue;
+    if(m.e!=null){const e=M.edges[m.e],x1=X(e.from)+bw/2,y1=Y(e.from),[mx,my]=bez(x1,y1,X(e.to)-bw/2,Y(e.to),m.direct?1:BU(e)),[px,py]=bez(x1,y1,X(e.to)-bw/2,Y(e.to),(m.direct?1:BU(e))*u);box(px,py-6,12,WOOD,m.def)}
+    else{const x1=X(m.i)+bw/2,y1=Y(m.i),ty=m.out==="good"?H*.3:m.out==="scrap"?H*.62:H*.86;box(x1+(W-Rm/2-x1)*u,y1+(ty-y1)*u,12,m.out==="good"?WOOD:BAD,m.out!=="good")}}
+  // 工站
+  const done=t>=last.T-1e-9,aiOn=!!M.aiOn;
+  M.stations.forEach((s,i)=>{const[b,k]=sn.s[i],sv=Math.max(1,s.servers|0),cx=X(i),cy=Y(i),x=cx-bw/2,y=cy-bh/2;
+    const fin=done||Array.from({length:sv},(_,w)=>SV[i*100+w]||[]).every(z=>!z.length||z[z.length-1].t1<=t)&&(M.N>0||M.H>0&&t>=M.H*60-1);
+    const col=b>0?PRI:k>0?BAD:fin?"#3a4a46":WARN;
+    if(i===bnI){g.shadowColor=BAD;g.shadowBlur=18}
+    g.fillStyle="#141c1a";g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.roundRect(x,y,bw,bh,12);g.fill();g.stroke();g.shadowBlur=0;
+    g.fillStyle=col;g.beginPath();g.roundRect(x,y,bw,6,[12,12,0,0]);g.fill();
+    g.fillStyle=INK;g.font="700 12px system-ui,sans-serif";g.fillText(s.name.length>10?s.name.slice(0,10)+"…":s.name,cx,y-12);
+    if(i===bnI){g.fillStyle=BAD;g.beginPath();g.roundRect(x+bw-36,y-21,36,17,8);g.fill();g.fillStyle="#fff";g.font="700 10px system-ui,sans-serif";g.fillText("瓶頸",x+bw-18,y-12.5)}
+    // 工作台
+    g.fillStyle="#24302d";g.fillRect(x+10,cy+16,bw-20,8);
+    const show=Math.min(sv,3),sp=(bw-20)/show;let rw=false;
+    for(let w=0;w<show;w++){const wx=x+10+sp*(w+.5),seg=(SV[i*100+w]||[]),ix=bs(seg,t,"t0"),cur=ix>=0&&t<seg[ix].t1?seg[ix]:null,isBlk=!cur&&k>w-(b>0?b:0)&&k>0&&w>=b;
+      const busy=!!cur,ph=busy&&!rm?Math.sin(t*7+w):0;
+      // 作業員
+      g.fillStyle=busy?PRI:isBlk?BAD:"#55625e";g.beginPath();g.roundRect(wx-9,cy-14,18,24,6);g.fill();
+      g.fillStyle="#d9c2a3";g.beginPath();g.arc(wx,cy-22,7,0,7);g.fill();
+      g.strokeStyle="#d9c2a3";g.lineWidth=3;g.lineCap="round";g.beginPath();g.moveTo(wx-7,cy-6);g.lineTo(wx-9+ph*2,cy+10+ph*2);g.moveTo(wx+7,cy-6);g.lineTo(wx+9-ph*2,cy+10-ph*2);g.stroke();
+      if(cur){if(cur.rw)rw=true;box(wx,cy+12,13,cur.rw?BAD:WOOD,cur.def);
+        const u=Math.min(1,(t-cur.t0)/Math.max(.01,cur.t1-cur.t0));g.fillStyle=LINE;g.fillRect(wx-sp*.38,cy+30,sp*.76,4);g.fillStyle=cur.rw?BAD:PRI;g.fillRect(wx-sp*.38,cy+30,sp*.76*u,4)}
+      else if(isBlk)box(wx,cy+12,13,WOOD,false)}
+    if(sv>3){g.fillStyle=MUT;g.font="10px system-ui,sans-serif";g.fillText(`共 ${sv} 人`,cx,y+14)}
+    if(aiOn){const ax=x+bw-14,ay=y+18,fl=rw&&Math.floor(t*4)%2===0;g.fillStyle=fl?BAD:"#2f3d3a";g.beginPath();g.roundRect(ax-9,ay-6,18,12,3);g.fill();g.fillStyle=fl?"#fff":PRI;g.beginPath();g.arc(ax,ay,3.2,0,7);g.fill();if(rw){g.fillStyle=BAD;g.font="700 10px system-ui,sans-serif";g.fillText("AI 抓到錯誤",cx,y+bh+12)}}
+    g.font="600 11px system-ui,sans-serif";g.fillStyle=col;g.fillText(b>0?`作業中 ${b}/${sv}`:k>0?"阻塞：下游放不下":fin?"收工":"等料中",cx,y+bh-10)});
+  // 出口：成品／報廢／流出
+  const ox=W-Rm/2,zones=[["成品",sn.g,H*.3,WOOD],["終檢報廢",last.mv?cnt(t,"scrap"):0,H*.62,BAD],["流出客戶",last.mv?cnt(t,"esc"):0,H*.86,WARN]];
+  zones.forEach(([l,v,y,c])=>{g.fillStyle="#141c1a";g.strokeStyle=c;g.lineWidth=1.5;g.beginPath();g.roundRect(ox-44,y-22,88,44,8);g.fill();g.stroke();g.fillStyle=c;g.font="800 18px system-ui,sans-serif";g.fillText(v,ox,y-3);g.fillStyle=MUT;g.font="11px system-ui,sans-serif";g.fillText(l,ox,y+13)});
+  const term=M.stations.findIndex((_,i)=>!M.edges.some(e=>e.from===i));if(term>=0){const x1=X(term)+bw/2,y1=Y(term);g.strokeStyle="#1b2523";g.lineWidth=8;g.beginPath();g.moveTo(x1,y1);g.lineTo(ox-46,H*.3);g.stroke()}
+  $("#clock").innerHTML=`<span>⏱ ${mmss(t)} / ${mmss(last.T)}</span><span class="mut">良品 <b style="color:var(--ink)">${sn.g}</b> 套</span><span class="mut">不良 <b style="color:var(--bad)">${sn.x}</b></span><span class="mut">在製品 <b style="color:var(--ink)">${f1(sn.w,1)}</b> 套</span>`}
+function cnt(t,k){const MV=last.mv;let n=0;for(let a=0;a<MV.length&&MV[a].t<=t;a++)if(MV[a].out===k)n++;return n}
+const setPlay=p=>{playing=p;$("#play").textContent=p?"⏸ 暫停":"▶ 播放";if(p){if(+tl.value>=1000)tl.value=0;t0=performance.now();ft=last.T*tl.value/1000;requestAnimationFrame(step)}};
+tl.oninput=()=>{setPlay(false);drawAt(last.T*tl.value/1000)};
+$("#play").onclick=()=>setPlay(!playing);$("#rst").onclick=()=>{tl.value=0;setPlay(true)};
+$("#spd").onchange=()=>{if(playing){ft=last.T*tl.value/1000;t0=performance.now()}};
+function step(n){if(!playing)return;const t=Math.min(last.T,ft+(n-t0)/1000*+$("#spd").value);tl.value=t/last.T*1000;drawAt(t);if(t>=last.T){setPlay(false);return}requestAnimationFrame(step)}
+const ro=new ResizeObserver(()=>last&&drawAt(last.T*tl.value/1000));ro.observe($("#fac"));
+function startAnim(){layout();tl.value=0;if(rm){tl.value=1000;drawAt(last.T);setPlay(false)}else{drawAt(0);setPlay(true)}}
+
+// ---------- 緩衝分析 ----------
+$("#sw").onclick=()=>{const ei=+$("#swE").value,mode=$("#swM").value,e=M.edges[ei],up=M.stations[e.from],dn=M.stations[e.to];
+  $("#sw").disabled=true;$("#swOut").innerHTML='<p class="mut">分析中…</p>';
+  setTimeout(()=>{try{
+  const ru=(up.servers||1)/up.ct,rd=(dn.servers||1)/dn.ct,Hs=M.H*60||rep.lastExit;
+  let hi=mode==="cap"?12:Math.ceil(Math.max(8,Math.min(400,(rd-ru)>0?Hs*(rd-ru)*1.3:10)));
+  if(up.newbie)hi=Math.max(hi,20);const step=Math.max(1,Math.ceil(hi/24)),vals=[];for(let v=0;v<=hi;v+=step)vals.push(v);
+  const Rs=Math.max(8,Math.min(M.R,40));
+  const sim1=v=>{const ed=M.edges.map((x,j)=>j!==ei?x:mode==="cap"?{...x,cap:v,init:Math.min(x.init,v)}:{...x,init:v,cap:Math.max(x.cap,v)});
+    const r=replicate(cfg({edges:ed}),Rs);return{v,th:r.goodTH*3600,wip:r.wipAvg,ft:r.ft,sd:r.stations[e.to].starved,bl:r.stations[e.from].blocked,span:r.lastExit}},pts=vals.map(sim1);
+  const mx=Math.max(...pts.map(p=>p.th));let best=pts.find(p=>p.th>=.98*mx)||pts[0];const base=pts[0];
+  if(step>1&&best.v>0){for(let v=best.v-step+1;v<best.v;v++){const p=sim1(v);if(p.th>=.98*mx){best=p;break}}}
+  if(!pts.includes(best)){pts.push(best);pts.sort((a,b)=>a.v-b.v)}
+  swRes={edge:`${up.name}→${dn.name}`,mode,value:best.v,th:best.th,wip:best.wip,ft:best.ft,base_th:base.th,pts};
+  const what=mode==="cap"?"緩衝容量":"預置半成品";
+  let why="";if(mode==="init"&&rd>ru)why=`理論估算：${esc(up.name)} 每小時做 ${f1(ru*3600,0)} 個、${esc(dn.name)} 每小時要 ${f1(rd*3600,0)} 個，差 ${f1((rd-ru)*3600,0)} 個/小時；要讓下游撐滿 ${f1(Hs/60,0)} 分鐘，約需預置 ${f1(Hs*(rd-ru),0)} 個。`;
+  else if(mode==="cap"&&ru<rd*0.9)why=`注意：${esc(up.name)} 比 ${esc(dn.name)} 慢，加大緩衝容量只會吸收波動，擋不住長期缺料；要嘛改「預置半成品」，要嘛讓慢站加人或重新分配工序。`;
+  else if(ru>rd*1.1)why=`${esc(up.name)} 比 ${esc(dn.name)} 快，緩衝會被塞滿、上游被阻塞；多放的半成品只會增加 WIP 和流程時間。`;
+  $("#swOut").innerHTML=`<div class="banner">建議 ${esc(up.name)} → ${esc(dn.name)} 的${what}設為 <b>${best.v}</b> 個：產出率 ${f1(best.th,1)} 套/小時（為最大值的 ${pct(best.th/mx)}），比 0 個時 ${best.th>base.th?"多 "+pct(best.th/base.th-1):"相同"}；再往上加，產出幾乎不變，只會讓 WIP 和流程時間變長。</div>${why?`<p class="mut">${why}</p>`:""}
+   <div class="figs"><div><h3>良品產出率（套/小時）</h3><div class="fig" data-k="th"></div></div><div><h3>${esc(dn.name)} 等料比例</h3><div class="fig" data-k="sd"></div></div><div><h3>平均在製品 WIP（套）</h3><div class="fig" data-k="wip"></div></div><div><h3>平均流程時間（秒）</h3><div class="fig" data-k="ft"></div></div></div>
+   <details><summary>表格檢視</summary><div class="tw"><table><tr><th>${what}<th>產出 套/時<th>下游等料<th>上游阻塞<th>WIP<th>FT 秒</tr>${pts.map(p=>`<tr${p===best?' style="background:var(--pri2)"':""}><td>${p.v}<td>${f1(p.th)}<td>${pct(p.sd)}<td>${pct(p.bl)}<td>${f1(p.wip,2)}<td>${f1(p.ft,0)}</tr>`).join("")}</table></div><p class="mut">每個數值重跑 ${Rs} 次取平均。</p></details>`;
+  document.querySelectorAll("#swOut .fig").forEach(f=>chart(f,pts,f.dataset.k,best.v));out();
+  }catch(err){$("#swOut").innerHTML=`<div class="banner bad">分析失敗：${esc(err.message)}</div>`}$("#sw").disabled=false},30)};
+function chart(el,pts,k,bv){const tip=document.createElement("div");tip.className="tip";
+  const draw=()=>{const W=el.clientWidth,H=el.clientHeight,l=44,r=10,t=10,b=26,xs=pts.map(p=>p.v),ys=pts.map(p=>p[k]);
+    const x0=Math.min(...xs),x1=Math.max(...xs)||1,y1=Math.max(...ys)*1.08||1,y0=0,X=v=>l+(v-x0)/(x1-x0||1)*(W-l-r),Y=v=>t+(1-(v-y0)/(y1-y0))*(H-t-b);
+    const fmt=v=>k==="sd"?Math.round(v*100)+"%":v>=100?Math.round(v):(+v.toFixed(1));
+    const yt=[0,.5,1].map(f=>y0+f*(y1-y0)),xt=[x0,Math.round((x0+x1)/2),x1];
+    el.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${yt.map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" fill="var(--mut)" font-size="11" text-anchor="end">${fmt(v)}</text>`).join("")}
+     ${xt.map(v=>`<text x="${X(v)}" y="${H-6}" fill="var(--mut)" font-size="11" text-anchor="middle">${v}</text>`).join("")}
+     <line x1="${X(bv)}" x2="${X(bv)}" y1="${t}" y2="${H-b}" stroke="var(--warn)" stroke-dasharray="3 3"/>
+     <polyline fill="none" stroke="var(--pri)" stroke-width="2" points="${pts.map(p=>X(p.v)+","+Y(p[k])).join(" ")}"/>
+     ${pts.map(p=>`<circle cx="${X(p.v)}" cy="${Y(p[k])}" r="${p.v===bv?5:3}" fill="${p.v===bv?"var(--warn)":"var(--pri)"}" stroke="var(--card)" stroke-width="2"/>`).join("")}
+     <rect x="${l}" y="0" width="${W-l-r}" height="${H-b}" fill="transparent"/></svg>`;el.appendChild(tip);
+    el.querySelector("rect").onmousemove=ev=>{const bx=el.getBoundingClientRect(),mx=ev.clientX-bx.left;const p=pts.reduce((a,q)=>Math.abs(X(q.v)-mx)<Math.abs(X(a.v)-mx)?q:a);tip.style.display="block";tip.style.left=X(p.v)+"px";tip.style.top=Y(p[k])+"px";tip.textContent=`${p.v} 個 → ${fmt(p[k])}`};
+    el.querySelector("rect").onmouseleave=()=>tip.style.display="none"};
+  const o=new ResizeObserver(draw);o.observe(el)}
+
+// ---------- AI × 碳排 ----------
+function aiRun(){const R=Math.max(10,Math.min(M.R,60)),a=replicate(cfg({ai:{...M.ai,on:false}}),R),b=replicate(cfg({ai:{...M.ai,on:true}}),R);
+  const per=x=>x.out>0?x.carbon/x.out:0,pa=per(a),pb=per(b),save=pa-pb;
+  aiRes={off:{good:a.good,scrap:a.scrap,esc:a.esc,kg:a.carbon,kg_per_chair:pa},on:{good:b.good,scrap:b.scrap,esc:b.esc,kg:b.carbon,kg_per_chair:pb},saved_per_chair:save,saved_year:save*M.year,yield_off:a.out?a.good/a.out:0,yield_on:b.out?b.good/b.out:0};
+  const mxs=Math.max(a.scrap,b.scrap,a.esc,b.esc,.001),mxc=Math.max(pa,pb,1e-9);
+  const hb=(l,v,m,c,u)=>`<div class="hb"><span>${l}</span><div class="t"><i style="width:${v/m*100}%;background:${c}"></i></div><b>${u}</b></div>`;
+  $("#aiOut").innerHTML=`<div class="kpis">${[[pct(aiRes.yield_off)+" → "+pct(aiRes.yield_on),"一次良率（無 AI → 有 AI）","good"],[f1(pa*1000,0)+" → "+f1(pb*1000,0),"每套不良碳排 gCO₂e"],[(save>0?"−":"")+f1(Math.abs(save)*1000,0)+" g","每套減碳","good"],[f1(aiRes.saved_year,0)+" kg","年產 "+M.year.toLocaleString()+" 套推估減碳","good"]].map(([v,l,c])=>`<div class="kpi ${c||""}"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+   <div class="cmp"><div><h3>沒有 AI 影像辨識</h3>${hb("終檢報廢",a.scrap,mxs,"var(--bad)",f1(a.scrap,1)+" 張")}${hb("流出客戶",a.esc,mxs,"var(--warn)",f1(a.esc,1)+" 張")}${hb("每套碳排",pa,mxc,"var(--mut)",f1(pa*1000,0)+" g")}<p class="mut">良品 ${f1(a.good,1)} 套</p></div>
+   <div><h3>有 AI 影像辨識</h3>${hb("終檢報廢",b.scrap,mxs,"var(--bad)",f1(b.scrap,1)+" 張")}${hb("流出客戶",b.esc,mxs,"var(--warn)",f1(b.esc,1)+" 張")}${hb("每套碳排",pb,mxc,"var(--mut)",f1(pb*1000,0)+" g")}<p class="mut">良品 ${f1(b.good,1)} 套，當站重工 ${f1(b.stations.reduce((s,x)=>s+x.rw,0),1)} 次</p></div></div>
+   <p class="mut">同一組參數各跑 ${R} 次取平均；年產量推估為情境推估，非實測。</p>`}
+
+// ---------- 讀實測資料並擬合 ----------
+const inRound=(e,r)=>{const p=(e.product_id||"").toUpperCase();return r==="OFFICIAL"?!p.startsWith("TEST"):p.startsWith(`TEST${r}-`)||(r==="1"&&p.startsWith("TEST-"))};
+const fk=(g,r)=>r==="OFFICIAL"?g+"-OFFICIAL":`${g}-T${r}`;
+async function flows(g,r){const rows=await api(`station_flow?or=(group_id.eq.${g},group_id.like.${g}-*)&select=*`),by={};rows.forEach(x=>(by[(x.group_id||"").trim()]??=[]).push(x));
+  const ks=[fk(g,r)];if(r==="OFFICIAL")for(let i=10;i>0;i--)ks.push(`${g}-T${i}`);else for(let i=+r-1;i>0;i--)ks.push(`${g}-T${i}`);ks.push(g);for(const k of ks)if(by[k])return by[k];return[]}
+function fit(ev,fl,label){
+  ev=ev.filter(e=>+e.duration_sec>0&&e.station_id);if(!ev.length)return $("#fitMsg").innerHTML='<div class="banner warn">這個組別／場次沒有完工紀錄。</div>';
+  const by={};ev.forEach(e=>(by[e.station_id.trim()]??=[]).push(e));
+  const nm={};(fl||[]).forEach(f=>nm[(f.station_id||"").trim()]=f.station_name);
+  let ids=[...new Set([...(fl||[]).flatMap(f=>[f.station_id,f.next_station_id]).map(x=>(x||"").trim()).filter(Boolean),...Object.keys(by)])].filter(k=>by[k]).sort();
+  const S=ids.map(k=>{const d=by[k].map(e=>+e.duration_sec),n=d.length,m=d.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(d.reduce((a,b)=>a+(b-m)**2,0)/(n-1)):0,bad=by[k].filter(e=>(e.status||"").startsWith("REWORK")).length;
+    return st(nm[k]?`${k} ${nm[k]}`:k,+m.toFixed(1),{cv:n>1?+Math.min(1.5,sd/m).toFixed(2):.25,p:+(bad/n).toFixed(3),n})});
+  let edges=[];(fl||[]).forEach(f=>{const a=ids.indexOf((f.station_id||"").trim()),b=ids.indexOf((f.next_station_id||"").trim());if(a>=0&&b>=0&&!edges.some(e=>e.from===a))edges.push({from:a,to:b,cap:2,init:0})});
+  if(!edges.length)edges=chain(ids.length,2);
+  const t=x=>new Date(x).getTime(),t0=Math.min(...ev.map(e=>t(e.start_time))),t1=Math.max(...ev.map(e=>t(e.finish_time)));
+  const term=ids.findIndex((_,i)=>!edges.some(e=>e.from===i)),outN=term>=0?by[ids[term]].length:0;
+  M={...BASE,N:outN||4,R:100,stations:S,edges,measured:isFinite(t1-t0)?{span:(t1-t0)/1000,src:label}:null,sweep:0};
+  const lo=S.filter(s=>s.n<3).length;src="實測："+label;
+  $("#fitMsg").innerHTML=`<div class="banner">已載入 ${ev.length} 筆完工紀錄、${S.length} 站，終點產出 ${outN} 套。CT、CV、錯誤率（REWORK 比例）已依實測擬合，可直接改成「新人 ×2」等情境。</div>${lo?`<p class="mut">有 ${lo} 站樣本少於 3 筆，CV 參考價值低，建議多累積幾場。</p>`:""}`;
+  document.querySelectorAll("#presets button").forEach(b=>b.classList.remove("on"));render()}
+$("#ld").onclick=async()=>{const g=$("#g").value,r=$("#r").value;$("#ld").disabled=true;
+  try{const[ev,fl]=await Promise.all([api(`event?group_id=eq.${g}&select=*&order=start_time.asc`),flows(g,r).catch(()=>[])]);fit(ev.filter(e=>inRound(e,r)),fl,`${g} ${$("#r").selectedOptions[0].text}`)}
+  catch(e){$("#fitMsg").innerHTML=`<div class="banner bad">連不上 Supabase（${esc(e.message)}）。若是在 Claude 預覽頁開啟，網路會被擋：請把 sim.html 放到和 index.html 同一個網址，或改用「匯入看板 CSV」。</div>`}
+  $("#ld").disabled=false};
+function parseCSV(s){const rows=[];let row=[],f="",q=false;s=s.replace(/^﻿/,"");for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&s[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}else f+=c}if(f||row.length){row.push(f);rows.push(row)}
+  const h=rows.shift()||[];return rows.filter(r=>r.length>1).map(r=>Object.fromEntries(h.map((k,i)=>[k.trim(),r[i]])))}
+$("#csv").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const ev=parseCSV(await f.text()),r=$("#r").value,sel=ev.filter(x=>inRound(x,r));
+  fit(sel.length?sel:ev,null,`${f.name}${sel.length?"・"+$("#r").selectedOptions[0].text:""}`)}catch(err){toast("CSV 讀取失敗："+err.message)}e.target.value=""};
+
+// ---------- 零件表（BOM）與碳排 ----------
+const P7=(id,name,mat,g,ef,scr,use)=>({id,name,mat,g,ef,src:"示範假設值，請查環境部碳足跡係數",scr,use});
+const demoBom=()=>({n:7,parts:[
+  P7("P001","椅腳底座 1","塑膠（假設）",45,2,.1,[1,0,0,0,0,0,0]),P7("P002","椅腳底座 2","塑膠（假設）",45,2,.1,[0,1,0,0,0,0,0]),
+  P7("P003","椅腳底座 3","塑膠（假設）",45,2,.1,[0,0,1,0,0,0,0]),P7("P004","椅腳底座 4","塑膠（假設）",45,2,.1,[0,0,0,1,0,0,0]),
+  P7("P005","連接件","塑膠（假設）",6,3,.5,[1,1,1,1,0,1,1]),P7("P006","接頭","塑膠（假設）",8,3,.5,[1,1,1,1,0,0,0]),
+  P7("P007","插銷","塑膠（假設）",3,3,1,[2,1,2,2,0,2,2]),P7("P008","小零件","塑膠（假設）",2,3,1,[2,2,2,2,0,2,2]),
+  P7("P-01S","螺絲 01","鋼（假設）",2,2,1,[0,0,0,0,0,4,4]),P7("P-02S","螺絲 02","鋼（假設）",2,2,1,[1,1,1,1,0,0,0]),P7("P-03S","螺絲 03","鋼（假設）",2,2,1,[1,1,1,1,0,0,0])]});
+let B=(()=>{try{const x=JSON.parse(localStorage.simBom||"null");if(x&&Array.isArray(x.parts))return x}catch{}return demoBom()})();
+// 零件用量以 B.n 站為基準；目前工站數不同時，依順序比例對應（不改動基準），在該站數下修改才另存一份
+const remap=(u,o,n)=>{const r=new Array(n).fill(0);(u||[]).forEach((q,j)=>{r[Math.min(n-1,Math.floor(j*n/o))]+=+q||0});return r};
+const view=p=>{const n=M.stations.length;if(n===B.n&&p.use.length===n)return p.use;return(p.alt&&p.alt[n]&&p.alt[n].length===n)?p.alt[n]:remap(p.use,B.n||p.use.length,n)};
+function bomFit(){}
+const pc=p=>(+p.g||0)/1000*(+p.ef||0);// 單件 kgCO2e
+const bomCalc=()=>{const n=M.stations.length,add=new Array(n).fill(0),loss=new Array(n).fill(0);
+  B.parts.forEach(p=>view(p).forEach((q,i)=>{add[i]+=pc(p)*q;loss[i]+=pc(p)*q*(+p.scr||0)}));return{add,loss,total:add.reduce((a,b)=>a+b,0)}};
+function bomRender(){bomFit();const S=M.stations,c=bomCalc(),g=x=>f1(x*1000,1);
+  $("#bomT").innerHTML=`<tr><th>料號<th style="text-align:left">名稱<th style="text-align:left">材質<th>單重 g<th>係數<th style="text-align:left">係數來源<th>重做報廢 %${S.map(s=>`<th title="${esc(s.name)}">${esc(s.name.length>6?s.name.slice(0,6)+"…":s.name)}`).join("")}<th>每張用量<th>每張碳排 g<th></tr>`+
+   B.parts.map((p,i)=>`<tr><td><input class="nm" style="width:70px" data-b="${i}" data-f="id" value="${esc(p.id)}" aria-label="料號"><td><input class="nm" style="width:110px" data-b="${i}" data-f="name" value="${esc(p.name)}" aria-label="名稱"><td><input class="nm" style="width:100px" data-b="${i}" data-f="mat" value="${esc(p.mat)}" aria-label="材質">
+     <td><input type="number" min="0" step="0.1" data-b="${i}" data-f="g" value="${p.g}" aria-label="單重"><td><input type="number" min="0" step="0.01" data-b="${i}" data-f="ef" value="${p.ef}" aria-label="係數"><td><input class="nm" style="width:170px" data-b="${i}" data-f="src" value="${esc(p.src)}" aria-label="係數來源">
+     <td><input type="number" min="0" max="100" data-b="${i}" data-f="scr" data-x="100" value="${Math.round(p.scr*100)}" aria-label="重做報廢比例">${view(p).map((q,j)=>`<td><input type="number" min="0" max="99" style="width:52px" data-b="${i}" data-u="${j}" value="${q}" aria-label="${esc(S[j].name)} 用量">`).join("")}
+     <td>${view(p).reduce((a,b)=>a+b,0)}<td>${g(pc(p)*view(p).reduce((a,b)=>a+b,0))}<td><button class="ghost" data-bx="${i}" aria-label="刪除" style="min-height:32px;padding:4px 10px">✕</button></tr>`).join("");
+  $("#bomSum").innerHTML=`<div class="kpis" style="margin:0 0 8px"><div class="kpi"><b>${g(c.total)} g</b><span>每張椅子碳足跡（終檢整張報廢的損失）</span></div><div class="kpi"><b>${g(Math.max(...c.loss))} g</b><span>AI 當站抓到時最多損失（${esc(S[c.loss.indexOf(Math.max(...c.loss))].name)}）</span></div></div>
+   <div class="tw"><table><tr><th>工站<th>這站裝上的零件碳排 g<th>AI 當站抓到的損失 g</tr>${S.map((s,i)=>`<tr><td>${esc(s.name)}<td>${g(c.add[i])}<td>${g(c.loss[i])}</tr>`).join("")}</table></div>`}
+let bt;function bomChanged(){bomRender();try{localStorage.simBom=JSON.stringify(B)}catch{}clearTimeout(bt);bt=setTimeout(bomSave,1200);rerun()}
+$("#bomT").addEventListener("change",e=>{const t=e.target,i=+t.dataset.b;if(isNaN(i))return;e.stopPropagation();const p=B.parts[i];
+  if(t.dataset.u!=null){const n=M.stations.length,v=view(p).slice();v[+t.dataset.u]=Math.max(0,Math.round(+t.value||0));if(n===B.n)p.use=v;else(p.alt??={})[n]=v}else{const f=t.dataset.f;if(t.type==="number"){let v=Math.max(0,+t.value||0);if(t.dataset.x)v=Math.min(1,v/+t.dataset.x);p[f]=v}else p[f]=t.value.trim()}bomChanged()});
+$("#bomT").addEventListener("click",e=>{const b=e.target.closest("[data-bx]");if(b){B.parts.splice(+b.dataset.bx,1);bomChanged()}});
+$("#bAdd").onclick=()=>{B.parts.push({id:"P"+String(B.parts.length+1).padStart(3,"0"),name:"",mat:"",g:0,ef:0,src:"",scr:1,use:new Array(B.n||M.stations.length).fill(0)});bomChanged()};
+$("#bDemo").onclick=()=>{B=demoBom();bomChanged();toast("已還原示範值（假設值）")};
+const csvCell=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+const bomCSV=()=>["﻿"+["料號","名稱","材質","單重_g","係數_kgCO2e_per_kg","係數來源","重做報廢比例_%",...M.stations.map(s=>s.name)].map(csvCell).join(","),...B.parts.map(p=>[p.id,p.name,p.mat,p.g,p.ef,p.src,Math.round(p.scr*100),...view(p)].map(csvCell).join(","))].join("\n");
+$("#bExp").onclick=async()=>{const txt=bomCSV();try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv"}));a.download="零件表.csv";document.body.appendChild(a);a.click();a.remove()}catch{}
+  try{await navigator.clipboard.writeText(txt.replace(/^﻿/,""));toast("已下載零件表.csv（也已複製到剪貼簿）")}catch{toast("已下載零件表.csv")}};
+$("#bImp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const txt=(await f.text()).replace(/^﻿/,"");const rows=[];let row=[],c="",q=false;for(let i=0;i<txt.length;i++){const ch=txt[i];if(q){if(ch==='"'){if(txt[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===","){row.push(c);c=""}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&txt[i+1]==="\n")i++;row.push(c);rows.push(row);row=[];c=""}else c+=ch}if(c||row.length){row.push(c);rows.push(row)}
+  const h=rows.shift()||[],ns=Math.max(0,h.length-7),parts=rows.filter(r=>r.length>=7&&r[0].trim()).map(r=>({id:r[0].trim(),name:r[1],mat:r[2],g:+r[3]||0,ef:+r[4]||0,src:r[5],scr:Math.min(1,(+r[6]||0)/100),use:r.slice(7,7+ns).map(x=>Math.max(0,Math.round(+x||0)))}));
+  if(!parts.length)throw Error("沒有讀到零件列");B={n:ns||M.stations.length,parts};bomChanged();toast(`已匯入 ${parts.length} 種零件`)}catch(err){toast("匯入失敗："+err.message)}e.target.value=""};
+// 存到帳號（sim_bom 表；沒登入或沒建表時只存在這台電腦）
+const bomAuth=()=>{try{return JSON.parse(localStorage.ie2auth||"null")}catch{return null}};
+async function bomFetch(path,method="GET",body){const a=bomAuth();if(!a||typeof simTok!=="function")throw Error("未登入");const tk=await simTok();
+  const r=await fetch(`${SB}/rest/v1/${path}`,{method,headers:{apikey:KEY,Authorization:"Bearer "+tk,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:body&&JSON.stringify(body)});
+  if(!r.ok){let t="";try{t=(await r.json()).message||""}catch{}throw Error(/does not exist|schema cache/i.test(t)?"尚未建立 sim_bom 表（請執行 sim_bom.sql）":r.status+" "+t)}return method==="GET"?r.json():null}
+async function bomSave(){const a=bomAuth();if(!a)return $("#bomMsg").textContent="未登入：零件表只存在這台電腦的瀏覽器。";
+  try{await bomFetch("sim_bom?on_conflict=owner","POST",{owner:a.uid,data:B,updated_at:new Date().toISOString()});$("#bomMsg").textContent="✓ 已存到帳號 "+(a.email||"")+"（"+new Date().toLocaleTimeString()+"）"}catch(e){$("#bomMsg").textContent="只存在這台電腦："+e.message}}
+async function bomLoad(){if(!bomAuth())return $("#bomMsg").textContent="未登入：零件表只存在這台電腦的瀏覽器。";try{const x=await bomFetch("sim_bom?select=data");if(x.length&&x[0].data&&Array.isArray(x[0].data.parts)){B=x[0].data;try{localStorage.simBom=JSON.stringify(B)}catch{}bomRender();rerun();$("#bomMsg").textContent="✓ 已從帳號載入零件表"}}catch(e){$("#bomMsg").textContent="只存在這台電腦："+e.message}}
+
+// ---------- 輸出 ----------
+function payload(){return{group_id:$("#g").value,round:$("#r").value,scenario:src,
+  params:{H_min:M.H,N:M.N,R:M.R,stations:M.stations.map(({name,ct,cv,servers,p,newbie,f0,lr})=>({name,ct,cv,servers,p,newbie,f0,lr})),edges:M.edges,ai:M.ai,qcDetect:M.qcDetect,bom:B,chairCarbon_kg:+bomCalc().total.toFixed(4)},
+  result:{good:rep.good,th_per_hr:rep.goodTH*3600,wip:rep.wipAvg,ft_sec:rep.ft,span_sec:rep.lastExit,bottleneck:M.stations[rep.stations.reduce((b,s,i,a)=>s.busy>a[b].busy?i:b,0)].name,
+    stations:rep.stations.map(s=>({name:s.name,busy:+s.busy.toFixed(3),blocked:+s.blocked.toFixed(3),starved:+s.starved.toFixed(3)})),buffer:swRes&&{edge:swRes.edge,mode:swRes.mode,value:swRes.value,th_per_hr:swRes.th},ai:aiRes},
+  rec_buffer:swRes?swRes.value:null,rec_edge:swRes?swRes.edge:null,th_per_hr:+(rep.goodTH*3600).toFixed(2),wip:+rep.wipAvg.toFixed(3),ft_sec:+rep.ft.toFixed(1),co2_saved_per_chair_kg:aiRes?+aiRes.saved_per_chair.toFixed(4):null}}
+function out(){$("#js").textContent=JSON.stringify(payload(),(k,v)=>typeof v==="number"?+v.toFixed(4):v,2)}
+$("#cp").onclick=async()=>{try{await navigator.clipboard.writeText($("#js").textContent);toast("已複製")}catch{toast("無法複製，請展開後手動選取")}};
+$("#sv").onclick=async()=>{const p=JSON.parse($("#js").textContent);$("#sv").disabled=true;try{await api("sim_result","POST",p);toast("✓ 已存到 sim_result，看板會顯示這筆建議")}catch(e){toast("儲存失敗："+e.message+"（預覽頁無法連線；或尚未建立 sim_result 表）")}$("#sv").disabled=false};
+load("abc");bomLoad();
+}
+</script>
+</body>
+</html>
