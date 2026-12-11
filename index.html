@@ -5171,7 +5171,7 @@ loadPreset(7);bomLoad();
         try {
           const v = $("#tv"); if (v.readyState >= 2) {
             const p = await TR.m.predict(vZone(v, TR.z)), t = p.reduce((a, b) => b.probability > a.probability ? b : a), a = { c: t.className, p: t.probability, k: vKind(t.className) };
-            $("#tlive").className = "vl " + (a.k === "work" ? "" : a.k); $("#tlive").innerHTML = "試看看：" + vTxt(a)
+            $("#tlive").className = "vl " + (a.k === "work" ? "" : a.k); $("#tlive").innerHTML = "試看看：" + [...p].sort((x, y) => y.probability - x.probability).map(x => `${esc(x.className)} <b>${Math.round(x.probability * 100)}%</b>`).join("・")
           }
         } catch { } await new Promise(r => setTimeout(r, 300))
       }
