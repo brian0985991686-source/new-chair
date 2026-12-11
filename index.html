@@ -742,6 +742,23 @@
       transform: scale(.97)
     }
 
+    .tselrow {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px
+    }
+
+    .tselrow button {
+      min-height: 48px;
+      font-size: 16px
+    }
+
+    .tselrow button.on {
+      background: var(--pri);
+      color: #03211d;
+      border-color: var(--pri)
+    }
+
     .ttot {
       text-align: center;
       margin-top: 10px;
@@ -4975,15 +4992,15 @@ loadPreset(7);bomLoad();
       TR = { g, st, role, B, P: B, z: null, zones: [], cls: [], up: 0, gen: (TR.gen || 0) + 1, m: null };
       $("#app").innerHTML = `<div class="card"><h2>AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁與雙鏡頭使用</span></h2>
       <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s => `<option ${s === st ? "selected" : ""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role ? "selected" : ""}>共用（A／B 都用，只訓練一次）</option><option value="entry" ${role === "entry" ? "selected" : ""}>鏡頭 A（進站）</option><option value="exit" ${role === "exit" ? "selected" : ""}>鏡頭 B（出站）</option></select></label><span id="tinfo" class="mut"></span></div>
-      <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>只有一顆按鈕：<b>前鏡頭＝啟動，後鏡頭＝結束</b>。切換鏡頭就換拍另一類，按住按鈕連拍，每類拍 50～100 張，邊拍邊稍微移動產品</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
-      <div class="card"><div id="tzbar" class="row" style="margin-bottom:10px"></div><div class="tsw"><div class="tvw"><div class="tvbox"><video id="tv" playsinline muted></video><div id="tzl" class="tzl"></div><div id="tcnt" class="tcnt"></div></div>${camBar()}</div><div class="tside"><div id="tcolp"></div><div class="mut tholdh" style="margin-bottom:6px">前鏡頭＝啟動・後鏡頭＝結束｜按住不放＝連拍，放開＝停止</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
+      <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍兩種狀態。先選「拍「啟動」」，產品剛放上、組裝中時按住大按鈕連拍；再選「拍「結束」」，擺好成品連拍。每類拍 50～100 張，邊拍邊稍微移動產品</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
+      <div class="card"><div id="tzbar" class="row" style="margin-bottom:10px"></div><div class="tsw"><div class="tvw"><div class="tvbox"><video id="tv" playsinline muted></video><div id="tzl" class="tzl"></div><div id="tcnt" class="tcnt"></div></div>${camBar()}</div><div class="tside"><div id="tcolp"></div><div class="mut tholdh" style="margin-bottom:6px">選要拍哪一類，按住大按鈕連拍，放開停止｜同一支鏡頭拍兩種狀態就好，不用切換前後鏡頭</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
       <div id="tcls"><p class="mut">讀取照片中…</p></div>
       <div class="card" id="tnewc" style="display:none"><div class="row"><input id="tnew" placeholder="新增不良類別，例如：漏裝、裝反" style="flex:1;min-width:180px"><button id="tadd" class="ghost">＋ 新增不良類別</button></div></div>
       <div class="card" id="ttrc"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button></div><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
       $("#tst").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(e.target.value)}${role ? `&camera=${role}` : ""}` };
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
       const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.cam, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
-      document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(tOneBtn, 50)));
+      document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
       const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null);
       $("#tadd").onclick = async () => {
         const n = $("#tnew").value.trim(); if (!n) return toast("請輸入類別名稱"); if (["bg", "work", "ok"].includes(vKind(n))) return toast("不良類別名稱不要用「空、組裝、完成、正確、OK」開頭");
@@ -5012,7 +5029,7 @@ loadPreset(7);bomLoad();
     function tZones() {
       const bar = $("#tzbar"), ov = $("#tzl"); if (!bar) return; const z = TR.z;
       bar.innerHTML = `<span class="mut">檢查範圍：</span><button class="${z ? "ghost" : ""}" data-zs="">整張（啟動／結束）</button>${TR.zones.map(x => `<button class="${z && z.id === x.id ? "" : "ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}${z ? `<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode === "color" ? "" : "ghost"}" data-zm="color">顏色比對</button><button class="${z.mode === "color" ? "ghost" : ""}" data-zm="ai">AI 照片</button>` : ""}
-      <div class="mut" style="width:100%;font-size:13px">${z ? `${z.mode === "color" ? `「${esc(z.name)}」用<b>顏色比對</b>：把裝對的椅腳放好，按「記住正確顏色」。完工時這個<b style="color:var(--warn)">黃色框</b>的顏色不對（例如應該紅、看到綠）就記重工。適合檢查顏色順序。` : `目前在拍「${esc(z.name)}」：只會拍下鏡頭上<b style="color:var(--warn)">黃色框</b>裡的畫面並放大，用來分辨椅腳款式、螺絲有沒有鎖上等細節。`}` : "只需要拍兩類：前鏡頭拍「啟動」（產品剛放上桌、開始組裝），後鏡頭拍「結束」（做好的成品）。按住那一顆大按鈕連拍，拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
+      <div class="mut" style="width:100%;font-size:13px">${z ? `${z.mode === "color" ? `「${esc(z.name)}」用<b>顏色比對</b>：把裝對的椅腳放好，按「記住正確顏色」。完工時這個<b style="color:var(--warn)">黃色框</b>的顏色不對（例如應該紅、看到綠）就記重工。適合檢查顏色順序。` : `目前在拍「${esc(z.name)}」：只會拍下鏡頭上<b style="color:var(--warn)">黃色框</b>裡的畫面並放大，用來分辨椅腳款式、螺絲有沒有鎖上等細節。`}` : "只需要拍兩種狀態，同一支鏡頭就好，不用切換前後鏡頭：「啟動」＝產品剛放上桌、組裝中，「結束」＝做好的成品。只負責出站（或進站）的手機也一樣，兩種狀態都要拍，模型才分得出來。選好要拍哪一類，按住大按鈕連拍，拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
       ov.innerHTML = TR.zones.map(x => `<div class="zr${z && z.id === x.id ? " on" : ""}" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%"><span>${esc(x.name)}</span></div>`).join("");
       bar.querySelectorAll("[data-zs]").forEach(b => b.onclick = () => tScope(b.dataset.zs || null));
 
@@ -5074,8 +5091,9 @@ loadPreset(7);bomLoad();
           })
         }
         else {
-          bx.innerHTML = `<button class="hold" id="tone"></button>`;
-          const b = $("#tone"), go = e => { e.preventDefault(); if (TR.iv) return; const i = tCamIdx(); try { b.setPointerCapture(e.pointerId) } catch { } b.classList.add("on"); TR.sess = 0; TR.cur = i; tCnt(); TR.iv = setInterval(() => tShot(i), 125) },
+          bx.innerHTML = `<div class="tselrow">${TR.cls.map((c, i) => `<button class="ghost" data-sel="${i}">拍「${esc(c.name)}」</button>`).join("")}</div><button class="hold" id="tone"></button>`;
+          bx.querySelectorAll("[data-sel]").forEach(x => x.onclick = () => { TR.sel = +x.dataset.sel; tOneBtn() });
+          const b = $("#tone"), go = e => { e.preventDefault(); if (TR.iv) return; const i = tSelIdx(); try { b.setPointerCapture(e.pointerId) } catch { } b.classList.add("on"); TR.sess = 0; TR.cur = i; tCnt(); TR.iv = setInterval(() => tShot(i), 125) },
             end = () => { if (!TR.iv) return; clearInterval(TR.iv); TR.iv = 0; b.classList.remove("on"); setTimeout(() => { if (!TR.iv) $("#tcnt")?.classList.remove("on") }, 1200) };
           b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault(); tOneBtn()
         }
@@ -5092,7 +5110,8 @@ loadPreset(7);bomLoad();
       })
     }
     function tCamIdx() { return S.cam === "user" ? 0 : 1 }
-    function tOneBtn() { const b = $("#tone"); if (!b || TR.z || !TR.cls.length) return; const i = tCamIdx(), c = TR.cls[i]; if (!c) return; const n = c.files.length + c.local.length; b.className = "hold k-" + vKind(c.name); b.innerHTML = `<span>${S.cam === "user" ? "前鏡頭・拍「啟動」" : "後鏡頭・拍「結束」"}</span><b>${n}</b>` }
+    function tSelIdx() { return TR.sel != null && TR.cls[TR.sel] ? TR.sel : tCamIdx() }
+    function tOneBtn() { const b = $("#tone"); if (!b || TR.z || !TR.cls.length) return; const i = tSelIdx(), c = TR.cls[i]; if (!c) return; const n = c.files.length + c.local.length; b.className = "hold k-" + vKind(c.name); b.innerHTML = `<span>按住拍「${esc(c.name)}」</span><b>${n}</b>`; document.querySelectorAll("[data-sel]").forEach(x => x.classList.toggle("on", +x.dataset.sel === i)) }
     function tShot(i) {
       const v = $("#tv"), c = TR.cls[i]; if (!v || v.readyState < 2 || !c) return; const cv = vZone(v, TR.z, 224); const p = `${TR.P}/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
       cv.toBlob(b => {
@@ -5114,7 +5133,7 @@ loadPreset(7);bomLoad();
     const tImg = u => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = () => no(Error("照片讀取失敗")); im.src = u });
     async function tTrain() {
       const use = TR.cls.filter(c => c.files.length + c.local.length > 0), pg = $("#tprog"), btn = $("#ttrain");
-      if (use.length < 2) return toast("至少要有 2 個類別有照片"); const few = use.filter(c => c.files.length + c.local.length < 10); if (few.length) return toast(`「${few[0].name}」照片太少（至少 10 張）`);
+      if (use.length < 2) return toast("啟動和結束兩種狀態都要有照片，模型才分得出來（同一支鏡頭拍就好，不用切換前後鏡頭）"); const few = use.filter(c => c.files.length + c.local.length < 10); if (few.length) return toast(`「${few[0].name}」照片太少（至少 10 張）`);
       btn.disabled = 1; $("#tsave").disabled = 1; TR.live = 0; try {
         pg.textContent = "下載 AI 程式庫…"; await tfLibs();
         pg.textContent = "準備基礎模型（第一次要下載約 2 MB）…"; const m = await tmImage.createTeachable({ tfjsVersion: tf.version.tfjs, tmVersion: "2.4.7", packageVersion: tmImage.version, packageName: "@teachablemachine/image", modelName: `${TR.g}-${TR.st}${TR.role ? "-" + TR.role : ""}${TR.z ? "-" + TR.z.name : ""}`, imageSize: 224, labels: [] }, { version: 2, alpha: .35 });
