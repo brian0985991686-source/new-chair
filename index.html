@@ -1111,9 +1111,17 @@ async function dualQueryActive(){
   const p=`station_sessions?group_id=eq.${encodeURIComponent(T.g)}&round_id=eq.${encodeURIComponent(T.r)}&station_id=eq.${encodeURIComponent(T.st)}&status=eq.IN_PROGRESS&select=*&order=created_at.desc&limit=1`;
   const rows=await api(p);return rows[0]||null;
 }
-function dualStatus(text,kind=""){
+function dualStatus(text,kind="",run){
   const e=$("#dualStatus");if(!e)return;e.className="banner"+(kind?" "+kind:"");e.textContent=text;
+  T.dualBanner=run?text:null;if(run)dualTick();
 }
+function dualFmt(ms){ms=Math.max(0,Math.floor(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60,z=n=>String(n).padStart(2,"0");return (h?z(h)+":":"")+z(m)+":"+z(s)}
+function dualTick(){
+  if(!T.dualBanner||!T.dualSession||!T.dualSession.started_at)return;
+  const e=$("#dualStatus");if(!e)return;
+  e.textContent=T.dualBanner+"｜已經過 "+dualFmt(Date.now()-new Date(T.dualSession.started_at).getTime());
+}
+if(!window.__dualTickTimer)window.__dualTickTimer=setInterval(dualTick,1000);
 async function dualPollSession(){
   if(!T.dual||T.dualPollBusy||T.dualBusy)return;T.dualPollBusy=1;
   try{
@@ -1121,7 +1129,7 @@ async function dualPollSession(){
     if(row){
       const changed=!T.dualSession||String(T.dualSession.id)!==String(row.id);
       T.dualSession=row;
-      if(changed){T.dualLastId=row.id;dualStatus(`目前產品 ${row.product_id} 作業中｜開始：${new Date(row.started_at).toLocaleTimeString("zh-TW",{hour12:false})}`,"" )}
+      if(changed){T.dualLastId=row.id;dualStatus(`目前產品 ${row.product_id} 作業中｜開始：${new Date(row.started_at).toLocaleTimeString("zh-TW",{hour12:false})}`,"",true)}
       const p=$("#dualProduct");if(p)p.textContent=row.product_id;
       const tm0=$("#dualStarted");if(tm0)tm0.textContent=new Date(row.started_at).toLocaleString("zh-TW");
       const mb=$("#dualManualFinish");if(mb)mb.disabled=false;
@@ -1147,7 +1155,7 @@ async function dualStartSession(startMs,source="CAMERA_ENTRY"){
     if(!T.dualSession)throw Error("雲端尚未回傳開工紀錄，請確認 SQL 更新及登入帳號");
     try{await upW(fk(T.g,T.r),T.st+"_ACTIVE",{input_wip:1,output_wip:Math.floor(new Date(T.dualSession.started_at).getTime()/1000)})}catch{}
     const p=$("#dualProduct");if(p)p.textContent=T.dualSession.product_id;
-    dualStatus(`${source==="BUTTON_START"?"✓ 手動備援已開工":"✓ 進站感測成功"}：${T.dualSession.product_id}｜開始時間 ${new Date(T.dualSession.started_at).toLocaleTimeString("zh-TW",{hour12:false})}`);
+    dualStatus(`${source==="BUTTON_START"?"✓ 手動備援已開工":"✓ 進站感測成功"}：${T.dualSession.product_id}｜開始時間 ${new Date(T.dualSession.started_at).toLocaleTimeString("zh-TW",{hour12:false})}`,"",true);
     T.dualNeedClear=true;toast(source==="BUTTON_START"?"手動備援已開始計時":"進站感測成功，已開始計時");
   }catch(e){dualStatus("開工寫入失敗："+e.message,"bad");toast("開工失敗："+e.message)}
   finally{T.dualBusy=0}
@@ -1199,7 +1207,7 @@ async function dualFinishSession(manual=false){
     const manualFinishBtn=$("#dualManualFinish");if(manualFinishBtn)manualFinishBtn.disabled=true;
     const manualStartBtn=$("#dualManualStart");if(manualStartBtn)manualStartBtn.disabled=false;
     const p=$("#dualProduct");if(p)p.textContent="等待下一件產品";
-    dualStatus(`${bad?"⚠ 品檢未通過，已記錄重工":"✓ 品檢通過，本站已完工"}｜${session.product_id}${handoffError?`｜交接提醒：${handoffError}`:T.succ[0]?`｜已交接 ${T.succ[0]}`:"｜最後一站，產品完成"}`,handoffError?"warn":bad?"bad":"");
+    dualStatus(`${bad?"⚠ 品檢未通過，已記錄重工":"✓ 品檢通過，本站已完工"}｜${session.product_id}｜總耗時 ${dualFmt(finishMs-new Date(session.started_at).getTime())}${handoffError?`｜交接提醒：${handoffError}`:T.succ[0]?`｜已交接 ${T.succ[0]}`:"｜最後一站，產品完成"}`,handoffError?"warn":bad?"bad":"");
     toast(handoffError?"本站已完工，但下一站交接需要處理："+handoffError:bad?"AI 品檢判定需重工":"完工與品檢成功，已自動交接下一站");
   }catch(e){dualStatus("完工／品檢失敗："+e.message,"bad");toast("完工上傳失敗："+e.message)}
   finally{T.dualBusy=0}
