@@ -759,6 +759,59 @@
       border-color: var(--pri)
     }
 
+    .shrgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 8px;
+      margin-top: 4px
+    }
+
+    .shrgrid .sh {
+      position: relative;
+      cursor: pointer;
+      border-radius: 10px;
+      overflow: hidden;
+      display: block
+    }
+
+    .shrgrid .sh img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block
+    }
+
+    .shrgrid .sh.on {
+      outline: 3px solid var(--pri);
+      outline-offset: -3px
+    }
+
+    .shrgrid .sh i {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .45);
+      color: #fff;
+      font-style: normal;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .shrgrid .sh.on i {
+      background: var(--pri);
+      color: #03211d
+    }
+
+    #shrshot.on {
+      background: var(--bad);
+      color: #fff
+    }
+
     .ttot {
       text-align: center;
       margin-top: 10px;
@@ -5005,16 +5058,17 @@ loadPreset(7);bomLoad();
       TR = { g, st, role, B, P: B, z: null, zones: [], cls: [], up: 0, gen: (TR.gen || 0) + 1, m: null };
       $("#app").innerHTML = `<div class="card"><h2>AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁與雙鏡頭使用</span></h2>
       <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s => `<option ${s === st ? "selected" : ""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role ? "selected" : ""}>共用（A／B 都用，只訓練一次）</option><option value="entry" ${role === "entry" ? "selected" : ""}>鏡頭 A（進站）</option><option value="exit" ${role === "exit" ? "selected" : ""}>鏡頭 B（出站）</option></select></label><span id="tinfo" class="mut"></span></div>
-      <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍三種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）。每類拍 50～100 張，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
+      <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍三種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）。每類拍 50～100 張，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先在「共用照片庫」預先拍好，每一站開啟勾選、加入「空桌・其他」取用，不用每站重拍</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
       <div class="card"><div id="tzbar" class="row" style="margin-bottom:10px"></div><div class="tsw"><div class="tvw"><div class="tvbox"><video id="tv" playsinline muted></video><div id="tzl" class="tzl"></div><div id="tcnt" class="tcnt"></div></div>${camBar()}</div><div class="tside"><div id="tcolp"></div><div class="mut tholdh" style="margin-bottom:6px">選要拍哪一類，按住大按鈕連拍，放開停止｜同一支鏡頭拍三種狀態，不用切換前後鏡頭</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
       <div id="tcls"><p class="mut">讀取照片中…</p></div>
+      <div class="card" id="tshr"></div>
       <div class="card" id="tnewc" style="display:none"><div class="row"><input id="tnew" placeholder="新增不良類別，例如：漏裝、裝反" style="flex:1;min-width:180px"><button id="tadd" class="ghost">＋ 新增不良類別</button></div></div>
       <div class="card" id="ttrc"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button></div><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
       $("#tst").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(e.target.value)}${role ? `&camera=${role}` : ""}` };
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
       const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream({ width: { ideal: 640 }, height: { ideal: 640 } }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
       document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
-      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null);
+      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null); tShared();
       $("#tadd").onclick = async () => {
         const n = $("#tnew").value.trim(); if (!n) return toast("請輸入類別名稱"); if (["bg", "work", "ok"].includes(vKind(n))) return toast("不良類別名稱不要用「空、組裝、完成、正確、OK」開頭");
         TR.cls.push({ id: "ng" + Date.now().toString(36), name: n.slice(0, 12), files: [], local: [] }); $("#tnew").value = ""; tDraw(); tSaveCls()
@@ -5089,6 +5143,70 @@ loadPreset(7);bomLoad();
       }
     }
     const tSaveCls = () => stPut(TR.P + "/classes.json", JSON.stringify({ cls: TR.cls.map(({ id, name }) => ({ id, name })) }), "application/json").catch(e => toast("類別儲存失敗：" + e.message));
+    // ---- 共用照片庫：預先拍照存入，每站勾選取用（背景/空桌各站共用，不用重拍）----
+    const shrPath = () => `${UP()}samples/${TR.g}/shared`;
+    function tShared() {
+      const el = $("#tshr"); if (!el) return;
+      TR.shr = { open: false, files: [], sel: new Set(), target: -1, count: null };
+      el.innerHTML = `<h2>共用照片庫 <span class="mut" id="shrn"></span></h2>
+      <p class="mut" style="margin:0 0 8px">預先拍好的照片放這裡，每一站都能勾選取用。背景、空桌、零件籃這種各站都一樣的畫面，拍一次就好，不用每站重拍。</p>
+      <div class="row"><button id="shrshot" style="flex:1;min-height:56px;font-size:17px">按住拍照存入共用庫</button><button class="ghost" id="shropen">開啟共用照片庫</button></div>
+      <div id="shrbar"></div><div id="shrgrid"></div>`;
+      const b = $("#shrshot"), go = e => { e.preventDefault(); if (TR.shrIv) return; try { b.setPointerCapture(e.pointerId) } catch { } b.classList.add("on"); TR.shrSess = 0; TR.shrIv = setInterval(tShrShot, 125) },
+        end = () => { if (!TR.shrIv) return; clearInterval(TR.shrIv); TR.shrIv = 0; b.classList.remove("on"); toast(`已存入共用庫 ${TR.shrSess || 0} 張`) };
+      b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault();
+      $("#shropen").onclick = async () => { TR.shr.open = !TR.shr.open; $("#shropen").textContent = TR.shr.open ? "收起共用照片庫" : "開啟共用照片庫"; if (TR.shr.open) await tShrLoad(); else { $("#shrgrid").innerHTML = ""; $("#shrbar").innerHTML = "" } };
+      stList(shrPath()).then(a => { TR.shr.count = a.length; tShrCount() }).catch(() => { });
+    }
+    const tShrCount = () => { const e = $("#shrn"); if (e && TR.shr && TR.shr.count != null) e.textContent = `共 ${TR.shr.count} 張` };
+    function tShrShot() {
+      const v = $("#tv"); if (!v || v.readyState < 2) return;
+      vIn(v, 224).toBlob(b => {
+        if (!b) return; const p = `${shrPath()}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+        TR.shrSess = (TR.shrSess || 0) + 1; if (TR.shr.count != null) { TR.shr.count++; tShrCount() }
+        stPut(p, b, "image/jpeg").then(() => { if (TR.shr.open) { TR.shr.files.push(p); tShrGrid() } }).catch(e => { if (!TR.shrWarn) { TR.shrWarn = 1; toast("共用庫上傳失敗：" + e.message) } });
+      }, "image/jpeg", .85);
+    }
+    async function tShrLoad() {
+      $("#shrgrid").innerHTML = '<p class="mut">讀取共用照片中…</p>';
+      try { const a = await stList(shrPath()); TR.shr.files = a.map(x => `${shrPath()}/${x.name}`); TR.shr.count = a.length; tShrCount() }
+      catch (e) { $("#shrgrid").innerHTML = `<p class="mut">讀取失敗：${esc(e.message)}</p>`; return }
+      TR.shr.sel = new Set([...TR.shr.sel].filter(p => TR.shr.files.includes(p)));
+      tSharedBar(); tShrGrid();
+    }
+    function tSharedBar() {
+      const bar = $("#shrbar"); if (!bar || !TR.shr || !TR.shr.open) return;
+      if (TR.shr.target < 0 || !TR.cls[TR.shr.target]) { const bi = TR.cls.findIndex(c => vKind(c.name) === "bg"); TR.shr.target = bi >= 0 ? bi : 0 }
+      const n = TR.shr.sel.size, tc = TR.cls[TR.shr.target];
+      bar.innerHTML = `<div class="row" style="margin:10px 0;align-items:center"><span class="mut">已勾選 <b>${n}</b> 張</span><button class="ghost" id="shrall">全選</button><button class="ghost" id="shrnone">清除勾選</button></div>
+      <div class="row" style="margin:0 0 10px;align-items:center"><span class="mut">加入到</span>${TR.cls.map((c, i) => `<button class="${i === TR.shr.target ? "" : "ghost"}" data-shrt="${i}">${esc(c.name)}</button>`).join("")}<button id="shradd" ${n && tc ? "" : "disabled"}>加入勾選的 ${n} 張</button><button class="ghost" id="shrdel" ${n ? "" : "disabled"}>刪除勾選</button></div>
+      ${TR.z ? '<p class="mut" style="color:var(--warn)">目前在檢查區域模式：區域照片要框內畫面，共用庫的整張照片不能加進來。切回「整張」再取用。</p>' : ""}`;
+      bar.querySelectorAll("[data-shrt]").forEach(x => x.onclick = () => { TR.shr.target = +x.dataset.shrt; tSharedBar() });
+      $("#shrall").onclick = () => { TR.shr.sel = new Set(TR.shr.files); tSharedBar(); tShrGrid() };
+      $("#shrnone").onclick = () => { TR.shr.sel.clear(); tSharedBar(); tShrGrid() };
+      $("#shradd").onclick = tShrAdd;
+      $("#shrdel").onclick = async () => { const ps = [...TR.shr.sel]; if (!ps.length || !confirm(`從共用庫刪除勾選的 ${ps.length} 張？（已加入各站的照片不受影響）`)) return; try { await stDel(ps); TR.shr.sel.clear(); await tShrLoad(); toast(`✓ 已刪除 ${ps.length} 張`) } catch (e) { toast("刪除失敗：" + e.message) } };
+    }
+    function tShrGrid() {
+      const g = $("#shrgrid"); if (!g || !TR.shr) return;
+      g.innerHTML = TR.shr.files.length ? `<div class="shrgrid">${[...TR.shr.files].reverse().map(p => `<span class="sh ${TR.shr.sel.has(p) ? "on" : ""}" data-shrp="${esc(p)}"><img src="${stURL(p)}" loading="lazy" alt=""><i>${TR.shr.sel.has(p) ? "✓" : ""}</i></span>`).join("")}</div>` : '<p class="mut">共用庫還沒有照片。按住上面的按鈕，先預拍幾張進來吧。</p>';
+      g.querySelectorAll("[data-shrp]").forEach(x => x.onclick = () => { const p = x.dataset.shrp; TR.shr.sel.has(p) ? TR.shr.sel.delete(p) : TR.shr.sel.add(p); tSharedBar(); tShrGrid() });
+    }
+    async function tShrAdd() {
+      if (TR.z) return toast("檢查區域不能用共用庫整張照片，切回「整張」再取用");
+      const c = TR.cls[TR.shr.target]; if (!c) return;
+      const ps = [...TR.shr.sel]; let done = 0, skip = 0;
+      const btn = $("#shradd"); btn.disabled = 1;
+      for (const p of ps) {
+        const dest = `${TR.P}/${c.id}/shared-${p.split("/").pop()}`;
+        if (c.files.includes(dest)) { skip++; continue }
+        try { const r = await fetch(stURL(p)); if (!r.ok) throw Error(r.status); await stPut(dest, await r.blob(), "image/jpeg"); c.files.push(dest); done++ }
+        catch (e) { toast("加入失敗：" + e.message); break }
+        btn.textContent = `加入中 ${done + skip}/${ps.length}…`;
+      }
+      btn.disabled = 0; tDraw();
+      toast(`✓ 已加入「${c.name}」${done} 張${skip ? `（${skip} 張之前加過，略過）` : ""}，記得重新訓練並儲存模型`);
+    }
     function tDraw() {
       const el = $("#tcls"); if (!el) return;
       el.innerHTML = TR.cls.map((c, i) => {
@@ -5114,7 +5232,7 @@ loadPreset(7);bomLoad();
           b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault(); tOneBtn()
         }
       }
-      tTot();
+      tTot(); tSharedBar();
       el.onclick = e => { const t = e.target.closest(".th"); if (t) tDelOne(t.dataset.p) };
       el.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
         const c = TR.cls[+b.dataset.x]; if (!c.files.length && !c.local.length) return toast("這類還沒有照片"); if (!confirm(`刪除「${c.name}」的 ${c.files.length + c.local.length} 張照片？`)) return;
