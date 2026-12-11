@@ -4395,23 +4395,23 @@ loadPreset(7);bomLoad();
         : `<div class="card np" style="padding:12px 16px"><div class="row" style="justify-content:space-between"><span style="font-weight:700">各工站桌牌 QR Code <span class="mut" style="font-weight:500">點選任意工站可直接進入計時</span></span><button id="pr" class="ghost" style="padding:6px 12px;font-size:13px">列印桌牌</button></div></div>`;
       const modeMeta = {
         compat: { name: "按鈕／QR 相容模式", tag: "compat", help: "沿用原本操作：作業員按「開始／完工」或掃 QR；本站手機鏡頭可協助拍照與 AI 品檢。適合目前已經用按鈕操作的工站。" },
-        dual: { name: "雙手機自動模式", tag: "", help: "兩支不同手機分工：進站手機自動開始，出站手機自動結束並做 AI 品檢。" },
-        hybrid: { name: "雙手機＋手動備援", tag: "hybrid", help: "平常由雙鏡頭自動觸發；相機失效或辨識不穩時，可在手機畫面手動開始／完工，不會卡住產線。" }
+        dual: { name: "鏡頭自動模式", tag: "", help: "每個交界一支手機：出站手機看到「結束」自動完工、做 AI 品檢，並同時幫下一站開工；只有起始站需要進站手機。" },
+        hybrid: { name: "鏡頭自動＋手動備援", tag: "hybrid", help: "平常由鏡頭自動觸發；相機失效或辨識不穩時，可在手機畫面手動開始／完工，不會卡住產線。" }
       };
       const cards = `<div class="grid">${sts.map(s => {
         const pd = fl.filter(f => (f.next_station_id || "").trim() === s).length, c = cf[s] ??= {}, nm = (fl.find(f => f.station_id.trim() === s) || {}).station_name || "", savedMode = modeMeta[c.mode] ? c.mode : "compat", guestOnly = isGuest() && !AU.inv, mode = guestOnly ? "compat" : savedMode;
         return `<div class="qc"><h3>${g}・${s}</h3><div class="mut qc-sub" title="${esc((nm ? nm + " · " : "") + (pd ? "接收半成品" : "起始站"))}">${nm ? esc(nm) + " · " : ""}${pd ? "接收半成品" : "起始站"}</div><div class="q" id="q_${s}"></div>
     <div class="station-mode">
       <div class="station-mode-top"><span class="station-mode-title">本站操作模式</span><span class="mode-tag ${modeMeta[mode].tag}">${mode === "compat" ? "保留舊操作" : mode === "dual" ? "自動感測" : "可手動接管"}</span></div>
-      <select data-mode-st="${s}" aria-label="${esc(s)} 操作模式"><option value="compat" ${mode === "compat" ? "selected" : ""}>按鈕／QR 相容模式</option><option value="dual" ${mode === "dual" ? "selected" : ""} ${guestOnly ? "disabled" : ""}>雙手機自動模式${guestOnly ? "（需登入或邀請碼）" : ""}</option><option value="hybrid" ${mode === "hybrid" ? "selected" : ""} ${guestOnly ? "disabled" : ""}>雙手機＋手動備援${guestOnly ? "（需登入或邀請碼）" : ""}</option></select>
+      <select data-mode-st="${s}" aria-label="${esc(s)} 操作模式"><option value="compat" ${mode === "compat" ? "selected" : ""}>按鈕／QR 相容模式</option><option value="dual" ${mode === "dual" ? "selected" : ""} ${guestOnly ? "disabled" : ""}>鏡頭自動模式${guestOnly ? "（需登入或邀請碼）" : ""}</option><option value="hybrid" ${mode === "hybrid" ? "selected" : ""} ${guestOnly ? "disabled" : ""}>鏡頭自動＋手動備援${guestOnly ? "（需登入或邀請碼）" : ""}</option></select>
       <div class="station-mode-help" data-mode-help="${s}">${modeMeta[mode].help}${guestOnly ? " 訪客可使用相容模式；跨手機同步需兩支手機登入同一帳號或輸入同組邀請碼。" : ""}</div>
     </div>
     <div class="station-actions ${mode === "compat" ? "" : "is-multi"}">
-      <a class="btn ghost" data-mode-action="entry" href="#/timer?${uCam(s, pd, "entry")}${mode === "hybrid" ? "&fallback=1" : ""}" style="${mode === "compat" ? "display:none" : ""}">📥 進站手機</a>
+      <a class="btn ghost" data-mode-action="entry" href="#/timer?${uCam(s, pd, "entry")}${mode === "hybrid" ? "&fallback=1" : ""}" style="${mode === "compat" || pd ? "display:none" : ""}">📥 進站手機（看到「啟動」開工）</a>
       <a class="btn ghost" data-mode-action="exit" href="#/timer?${uCam(s, pd, "exit")}${mode === "hybrid" ? "&fallback=1" : ""}" style="${mode === "compat" ? "display:none" : ""}">📤 出站手機</a>
       <a class="btn ${mode === "compat" ? "" : "ghost"}" data-mode-action="compat" href="#/timer?${u(s, pd)}">${mode === "compat" ? "進入按鈕／QR 計時" : "相容操作"}</a>
     </div>
-    <div class="mut qc-hint" style="margin-top:8px;font-size:11px">QR 桌牌固定通往相容計時頁；可在上方選單調整本站模式。</div>
+    <div class="mut qc-hint" style="margin-top:8px;font-size:11px">${pd ? "本站開始由前站出站手機自動交接，不用進站手機。" : "起始站：進站手機看到「啟動」開工。"}QR 桌牌固定通往相容計時頁；可在上方選單調整本站模式。</div>
     </div>`}).join("")}</div>`;
       $("#app").innerHTML = guestBar + quickTimer + flowCtl + cards;
       bindGuestBanner($("#app"), () => qrTimerHub());
@@ -4422,8 +4422,8 @@ loadPreset(7);bomLoad();
       document.querySelectorAll(".qc input").forEach(i => i.onchange = () => { cf[i.dataset.s][i.dataset.k] = i.value.trim(); save(); draw() });
       const MODE_META = {
         compat: { name: "按鈕／QR 相容模式", help: "沿用原本操作：作業員按「開始／完工」或掃 QR；本站手機鏡頭可協助拍照與 AI 品檢。適合目前已經用按鈕操作的工站。" },
-        dual: { name: "雙手機自動模式", help: "兩支不同手機分工：進站手機自動開始，出站手機自動結束並做 AI 品檢。" },
-        hybrid: { name: "雙手機＋手動備援", help: "平常由雙鏡頭自動觸發；相機失效或辨識不穩時，可在手機畫面手動開始／完工，不會卡住產線。" }
+        dual: { name: "鏡頭自動模式", help: "每個交界一支手機：出站手機看到「結束」自動完工、做 AI 品檢，並同時幫下一站開工；只有起始站需要進站手機。" },
+        hybrid: { name: "鏡頭自動＋手動備援", help: "平常由鏡頭自動觸發；相機失效或辨識不穩時，可在手機畫面手動開始／完工，不會卡住產線。" }
       };
       document.querySelectorAll("[data-mode-st]").forEach(sel => sel.onchange = () => {
         const st = sel.dataset.modeSt, mode = MODE_META[sel.value] ? sel.value : "compat";
@@ -4434,10 +4434,10 @@ loadPreset(7);bomLoad();
         const actWrap = card && card.querySelector(".station-actions");
         if (actWrap) actWrap.classList.toggle("is-multi", mode !== "compat");
         const links = card && card.querySelectorAll("[data-mode-action]"); links && links.forEach(a => {
-          const act = a.dataset.modeAction;
-          a.style.display = (act === "compat" || mode !== "compat") ? "" : "none";
+          const act = a.dataset.modeAction, pd = fl.some(f => (f.next_station_id || "").trim() === st);
+          a.style.display = (act === "compat" || (mode !== "compat" && !(act === "entry" && pd))) ? "" : "none";
           if (act === "compat") { a.textContent = mode === "compat" ? "進入按鈕／QR 計時" : "相容操作"; a.classList.toggle("ghost", mode !== "compat") }
-          if (act === "entry" || act === "exit") { const pd = fl.some(f => (f.next_station_id || "").trim() === st); const p = uCam(st, pd, act); if (mode === "hybrid") p.set("fallback", "1"); a.href = "#/timer?" + p.toString() }
+          if (act === "entry" || act === "exit") { const p = uCam(st, pd, act); if (mode === "hybrid") p.set("fallback", "1"); a.href = "#/timer?" + p.toString() }
         });
         toast(`${st} 已切換為「${MODE_META[mode].name}」`);
       });
@@ -4500,7 +4500,7 @@ loadPreset(7);bomLoad();
       if (q.camera === "entry" || q.camera === "exit") return dualCameraView(q);
       $("#app").innerHTML = guestBannerHtml("timer") + `<div id="tNotice" style="margin-bottom:10px"></div><div class="card" style="padding:10px 14px"><div class="row" style="justify-content:space-between;font-size:13px"><span id="tLiveBar" class="mut">全線同步中…</span><span id="tGoalBar" class="mut"></span></div></div><div class="card"><div class="row" style="justify-content:space-between"><div><b style="font-size:20px">${esc(g)}・${esc(st)}</b> <span class="mut">${r === "OFFICIAL" ? "正式實作" : "第 " + esc(r) + " 次測試"}${q.part ? "｜料號 " + esc(q.part) : ""}</span></div><span class="row" style="gap:6px"><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/timer">桌牌／切換工站</a><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/operator?group=${encodeURIComponent(g)}&round=${encodeURIComponent(r)}&station=${encodeURIComponent(st)}">作業員看板</a></span></div>
   <p class="mut" style="margin:6px 0 0">前置：${preds.join("、") || "原料直接進入（起始站）"}　送往：${esc(nx) || "成品出口"}</p>
-  <div class="station-status-line"><span class="mode-tag compat">${stationMode === "compat" ? "按鈕／QR 相容模式" : "相容備援入口"}</span><span class="mut">${stationMode === "compat" ? "保留原本按鈕／QR 計時與單機鏡頭品檢。" : stationMode === "hybrid" ? "本站已設定雙手機＋手動備援；此頁保留舊式按鈕／QR 操作作為備援。" : "本站已設定雙手機自動模式；此頁仍保留舊式按鈕／QR 相容操作。"}</span><a class="mut" href="#/timer" style="margin-left:auto">切換本站模式</a></div>${stationMode !== "compat" ? `<div class="row" style="margin-top:8px;gap:6px"><a class="btn ghost" style="font-size:12px;padding:5px 9px" href="#/timer?${new URLSearchParams({ group: g, station: st, round: r, camera: "entry", ...(stationMode === "hybrid" ? { fallback: "1" } : {}) }).toString()}">📥 進站手機</a><a class="btn ghost" style="font-size:12px;padding:5px 9px" href="#/timer?${new URLSearchParams({ group: g, station: st, round: r, camera: "exit", ...(stationMode === "hybrid" ? { fallback: "1" } : {}) }).toString()}">📤 出站手機</a></div>` : ""}</div>
+  <div class="station-status-line"><span class="mode-tag compat">${stationMode === "compat" ? "按鈕／QR 相容模式" : "相容備援入口"}</span><span class="mut">${stationMode === "compat" ? "保留原本按鈕／QR 計時與單機鏡頭品檢。" : stationMode === "hybrid" ? "本站已設定鏡頭自動＋手動備援；此頁保留舊式按鈕／QR 操作作為備援。" : "本站已設定鏡頭自動模式；此頁仍保留舊式按鈕／QR 相容操作。"}</span><a class="mut" href="#/timer" style="margin-left:auto">切換本站模式</a></div>${stationMode !== "compat" ? `<div class="row" style="margin-top:8px;gap:6px;align-items:center">${root ? `<a class="btn ghost" style="font-size:12px;padding:5px 9px" href="#/timer?${new URLSearchParams({ group: g, station: st, round: r, camera: "entry", ...(stationMode === "hybrid" ? { fallback: "1" } : {}) }).toString()}">📥 進站手機（看到「啟動」開工）</a>` : `<span class="mut">本站開始由前站（${esc(preds.join("、"))}）出站手機自動交接，不用另外放進站手機</span>`}<a class="btn ghost" style="font-size:12px;padding:5px 9px" href="#/timer?${new URLSearchParams({ group: g, station: st, round: r, camera: "exit", ...(stationMode === "hybrid" ? { fallback: "1" } : {}) }).toString()}">📤 出站手機（${esc(st)} 完工${nx ? `＋${esc(nx)} 開始` : ""}）</a></div>` : ""}</div>
   <div class="kpis"><div class="kpi" id="avCard"><b id="av">-</b><span id="avLbl">站前在製品（套）</span></div><div class="kpi"><b id="dn">0</b><span>本站累計完工</span></div><div class="kpi" id="scCard"><b id="sc">0</b><span>本站累計廢品</span></div>${T.rn ? `<div class="kpi"><b id="rw">-</b><span>${esc(T.rn)} 剩餘（顆）</span></div>` : ""}</div>
   <div class="card"><div class="row" style="justify-content:center;margin-bottom:6px"><button class="ghost" data-m="scan">掃碼切換</button><button class="ghost" data-m="btn">按鈕切換</button></div><div class="big" id="clk">00:00.0</div><button class="act" id="go" disabled>載入在製品狀態…</button>
   <div id="cam"></div><div id="vbox"><video id="vv" playsinline muted></video></div>${camBar()}<p id="vl" class="vl"></p><div id="vres"></div><p id="sts" style="text-align:center;margin:0;color:var(--warn);font-weight:700"></p><p id="hint" class="mut" style="text-align:center;margin:0"></p></div>
@@ -4876,12 +4876,12 @@ loadPreset(7);bomLoad();
     }
     async function dualCameraView(q) {
       if (!AU.s || (isGuest() && !AU.inv)) {
-        $("#app").innerHTML = `<div class="card"><h2>雙手機雙鏡頭需要共用帳號或同組邀請碼</h2><p>一般訪客登入會在每台手機建立不同 UUID，不能自動跨手機共用同一筆 Session。請讓兩支手機登入同一個一般帳號，或<b>輸入管理員提供的同一組邀請碼</b>；單機按鈕／QR 相容模式仍可直接使用。</p><button id="dualLogin">切換一般帳號／輸入邀請碼</button><a class="btn ghost" href="#/timer" style="margin-left:8px">返回</a></div>`;
+        $("#app").innerHTML = `<div class="card"><h2>鏡頭自動模式需要共用帳號或同組邀請碼</h2><p>一般訪客登入會在每台手機建立不同 UUID，不能自動跨手機共用同一筆 Session。請讓兩支手機登入同一個一般帳號，或<b>輸入管理員提供的同一組邀請碼</b>；單機按鈕／QR 相容模式仍可直接使用。</p><button id="dualLogin">切換一般帳號／輸入邀請碼</button><a class="btn ghost" href="#/timer" style="margin-left:8px">返回</a></div>`;
         $("#dualLogin").onclick = () => guestToLogin(); return;
       }
       T.dual = 1; T.dualRole = q.camera; T.dualFallback = q.fallback === "1"; T.dualSession = null; T.dualNeedClear = false; T.dualSeenEmpty = false; T.dualBusy = 0; S.tmode = "dual";
       const title = T.dualRole === "entry" ? "📥 鏡頭 A｜看到「啟動」＝開始計時" : "📤 鏡頭 B｜看到「結束」＝結束計時";
-      $("#app").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${title}</h2><div class="mut">${esc(T.g)}・${esc(T.st)}｜${T.r === "OFFICIAL" ? "正式實作" : "第 " + esc(T.r) + " 次測試"}</div></div><a class="btn ghost" href="#/timer">返回工站列表</a></div><p class="mut">此手機只負責本站的${T.dualRole === "entry" ? "進站感測與開工" : "出站感測、成品拍攝與 AI 品檢"}。另一支手機請選擇相反的鏡頭角色，並登入同一帳號。</p>${T.dualRole === "exit" && T.succ[0] ? `<p class="mut">這支鏡頭同時是 <b>${esc(T.succ[0])}</b> 的進站鏡頭：完工後自動交接，${esc(T.succ[0])} 不用再等進站感測。</p>` : ""}</div>
+      $("#app").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${title}</h2><div class="mut">${esc(T.g)}・${esc(T.st)}｜${T.r === "OFFICIAL" ? "正式實作" : "第 " + esc(T.r) + " 次測試"}</div></div><a class="btn ghost" href="#/timer">返回工站列表</a></div><p class="mut">${T.dualRole === "entry" ? "這支手機負責本站進站感測與開工（只有起始站需要進站手機）。" : `這支手機負責 ${esc(T.st)} 完工感測、成品拍攝與 AI 品檢${T.succ[0] ? `，完工同時幫 <b>${esc(T.succ[0])}</b> 開工，${esc(T.succ[0])} 不用再放進站手機` : ""}。`}所有手機請登入同一帳號（或同一組邀請碼）。</p></div>
       <div id="dualStatus" class="banner">尚未啟動鏡頭。按下方按鈕允許使用相機。</div>
       <div class="kpis"><div class="kpi"><b id="dualProduct">等待產品</b><span>目前產品編號</span></div><div class="kpi"><b id="dualStarted">--</b><span>本站開始時間</span></div><div class="kpi"><b>${T.dualRole === "entry" ? "START" : "END + QC"}</b><span>此手機角色</span></div></div>
       <div class="card"><div style="max-width:560px;margin:auto"><video id="vv" playsinline muted style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#000"></video>${camBar()}<div class="row" style="justify-content:center;margin-top:12px"><button id="dualCamStart" class="act">啟動此手機鏡頭</button><button id="dualCamStop" class="ghost">停止鏡頭</button></div><p id="vl" class="vl" style="margin-top:12px">AI 模型載入中…</p></div></div>
