@@ -4692,15 +4692,28 @@ loadPreset(7);bomLoad();
     const cName = c => { const x = hsv(c); if (x.v < .2) return "黑"; if (x.s < .22) return x.v > .75 ? "白" : "灰"; return [[15, "紅"], [40, "橙"], [70, "黃"], [160, "綠"], [200, "青"], [255, "藍"], [320, "紫"], [361, "紅"]].find(([t]) => x.h < t)[1] };
     const cMatch = (c, ref, tol = 30) => { const a = hsv(c), b = hsv(ref); if (b.s < .22 || a.s < .22) return b.s < .22 && a.s < .22 && Math.abs(a.v - b.v) < .25; const dh = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h)); return dh <= tol };
     const cCss = c => `rgb(${c.r | 0},${c.g | 0},${c.b | 0})`;
+    // 開鏡頭：facingMode 用 exact 強制前／後鏡頭（只寫字串是「偏好」，iPhone 常不理、永遠給後鏡頭）；
+    // exact 失敗就從裝置清單依名稱挑，還是失敗才退回偏好模式
+    async function camStream(extra = {}) {
+      const want = S.cam;
+      try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, ...extra }, audio: false }) } catch { }
+      try {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+        const front = /front|user|facetime|前/i, back = /back|rear|environment|後/i;
+        const pick = devs.find(d => (want === "user" ? front : back).test(d.label)) || (devs.length > 1 ? devs[want === "user" ? 0 : devs.length - 1] : devs[0]);
+        if (pick) return await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: pick.deviceId }, ...extra }, audio: false });
+      } catch { }
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: want, ...extra }, audio: false });
+    }
     const camBar = () => `<div class="row camb"><button class="ghost" data-flip>左右翻轉${S.flip ? "（已翻轉）" : ""}</button><button class="ghost" data-cam>${S.cam === "user" ? "前鏡頭" : "後鏡頭"}（點我切換）</button></div>`;
     function camBind(restart) {
       document.querySelectorAll("[data-flip]").forEach(b => b.onclick = () => { S.flip = !S.flip; save(); document.body.classList.toggle("vflip", S.flip); b.textContent = "左右翻轉" + (S.flip ? "（已翻轉）" : ""); toast(S.flip ? "已左右翻轉（拍照和辨識也一起翻）" : "已恢復原本方向") });
-      document.querySelectorAll("[data-cam]").forEach(b => b.onclick = async () => { S.cam = S.cam === "user" ? "environment" : "user"; save(); b.textContent = `${S.cam === "user" ? "前鏡頭" : "後鏡頭"}（點我切換）`; await restart(); toast("已切換到" + (S.cam === "user" ? "前鏡頭" : "後鏡頭") + "（只有一個鏡頭的裝置不會變）") })
+      document.querySelectorAll("[data-cam]").forEach(b => b.onclick = async () => { S.cam = S.cam === "user" ? "environment" : "user"; save(); b.textContent = `${S.cam === "user" ? "前鏡頭" : "後鏡頭"}（點我切換）`; await restart(); const vv = document.querySelector("#tv") || $("#vv"), tr = vv && vv.srcObject && vv.srcObject.getVideoTracks()[0], actual = tr && tr.getSettings && tr.getSettings().facingMode; toast(actual && actual !== S.cam ? "這台裝置切不過去，實際還是" + (actual === "user" ? "前鏡頭" : "後鏡頭") : "已切換到" + (S.cam === "user" ? "前鏡頭" : "後鏡頭")) })
     }
     const vSrc = () => { const v = document.querySelector("#cam video"); return v && v.readyState >= 2 ? v : $("#vv") && $("#vv").readyState >= 2 ? $("#vv") : null };
     async function vCam(on) {
       const el = $("#vv"); if (!on) { if (V.s) { V.s.getTracks().forEach(t => t.stop()); V.s = null } if (el) el.style.display = "none"; return }
-      if (V.s || !el) return; try { V.s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.cam }, audio: false }); el.srcObject = V.s; el.style.display = "block"; await el.play() } catch { toast("相機無法啟動，AI 品檢暫停") }
+      if (V.s || !el) return; try { V.s = await camStream(); el.srcObject = V.s; el.style.display = "block"; await el.play() } catch { toast("相機無法啟動，AI 品檢暫停") }
     }
     async function vLoad(raw, own) {
       const u = own ? raw : tmURL(raw), st = $("#vst"); V.m = null; V.live = 0; V.gen = (V.gen || 0) + 1; $("#vl").textContent = "";
@@ -4999,7 +5012,7 @@ loadPreset(7);bomLoad();
       <div class="card" id="ttrc"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button></div><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
       $("#tst").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(e.target.value)}${role ? `&camera=${role}` : ""}` };
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
-      const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.cam, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
+      const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream({ width: { ideal: 640 }, height: { ideal: 640 } }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
       document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
       const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null);
       $("#tadd").onclick = async () => {
