@@ -807,7 +807,7 @@
       color: #03211d
     }
 
-    #shrshot.on {
+    [data-libshot].on {
       background: var(--bad);
       color: #fff
     }
@@ -5058,7 +5058,7 @@ loadPreset(7);bomLoad();
       TR = { g, st, role, B, P: B, z: null, zones: [], cls: [], up: 0, gen: (TR.gen || 0) + 1, m: null };
       $("#app").innerHTML = `<div class="card"><h2>AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁與雙鏡頭使用</span></h2>
       <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s => `<option ${s === st ? "selected" : ""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role ? "selected" : ""}>共用（A／B 都用，只訓練一次）</option><option value="entry" ${role === "entry" ? "selected" : ""}>鏡頭 A（進站）</option><option value="exit" ${role === "exit" ? "selected" : ""}>鏡頭 B（出站）</option></select></label><span id="tinfo" class="mut"></span></div>
-      <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍三種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）。每類拍 50～100 張，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先在「共用照片庫」預先拍好，每一站開啟勾選、加入「空桌・其他」取用，不用每站重拍</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
+      <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍三種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）。每類拍 50～100 張，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先拍進「共用照片庫」的模組（例如背景庫），每一站勾選要用哪幾個庫就好，不用每站重拍；原本在本站按住大按鈕拍照片的方式照常可用</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
       <div class="card"><div id="tzbar" class="row" style="margin-bottom:10px"></div><div class="tsw"><div class="tvw"><div class="tvbox"><video id="tv" playsinline muted></video><div id="tzl" class="tzl"></div><div id="tcnt" class="tcnt"></div></div>${camBar()}</div><div class="tside"><div id="tcolp"></div><div class="mut tholdh" style="margin-bottom:6px">選要拍哪一類，按住大按鈕連拍，放開停止｜同一支鏡頭拍三種狀態，不用切換前後鏡頭</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
       <div id="tcls"><p class="mut">讀取照片中…</p></div>
       <div class="card" id="tshr"></div>
@@ -5068,7 +5068,7 @@ loadPreset(7);bomLoad();
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
       const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream({ width: { ideal: 640 }, height: { ideal: 640 } }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
       document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
-      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null); tShared();
+      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null); tLibLoad();
       $("#tadd").onclick = async () => {
         const n = $("#tnew").value.trim(); if (!n) return toast("請輸入類別名稱"); if (["bg", "work", "ok"].includes(vKind(n))) return toast("不良類別名稱不要用「空、組裝、完成、正確、OK」開頭");
         TR.cls.push({ id: "ng" + Date.now().toString(36), name: n.slice(0, 12), files: [], local: [] }); $("#tnew").value = ""; tDraw(); tSaveCls()
@@ -5143,75 +5143,95 @@ loadPreset(7);bomLoad();
       }
     }
     const tSaveCls = () => stPut(TR.P + "/classes.json", JSON.stringify({ cls: TR.cls.map(({ id, name }) => ({ id, name })) }), "application/json").catch(e => toast("類別儲存失敗：" + e.message));
-    // ---- 共用照片庫：預先拍照存入，每站勾選取用（背景/空桌各站共用，不用重拍）----
-    const shrPath = () => `${UP()}samples/${TR.g}/shared`;
-    function tShared() {
-      const el = $("#tshr"); if (!el) return;
-      TR.shr = { open: false, files: [], sel: new Set(), target: -1, count: null };
-      el.innerHTML = `<h2>共用照片庫 <span class="mut" id="shrn"></span></h2>
-      <p class="mut" style="margin:0 0 8px">預先拍好的照片放這裡，每一站都能勾選取用。背景、空桌、零件籃這種各站都一樣的畫面，拍一次就好，不用每站重拍。</p>
-      <div class="row"><button id="shrshot" style="flex:1;min-height:56px;font-size:17px">按住拍照存入共用庫</button><button class="ghost" id="shropen">開啟共用照片庫</button></div>
-      <div id="shrbar"></div><div id="shrgrid"></div>`;
-      const b = $("#shrshot"), go = e => { e.preventDefault(); if (TR.shrIv) return; try { b.setPointerCapture(e.pointerId) } catch { } b.classList.add("on"); TR.shrSess = 0; TR.shrIv = setInterval(tShrShot, 125) },
-        end = () => { if (!TR.shrIv) return; clearInterval(TR.shrIv); TR.shrIv = 0; b.classList.remove("on"); toast(`已存入共用庫 ${TR.shrSess || 0} 張`) };
-      b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault();
-      $("#shropen").onclick = async () => { TR.shr.open = !TR.shr.open; $("#shropen").textContent = TR.shr.open ? "收起共用照片庫" : "開啟共用照片庫"; if (TR.shr.open) await tShrLoad(); else { $("#shrgrid").innerHTML = ""; $("#shrbar").innerHTML = "" } };
-      stList(shrPath()).then(a => { TR.shr.count = a.length; tShrCount() }).catch(() => { });
+    // ---- 共用照片庫（模組化）：預先拍照存入各個庫，每站勾選要用哪幾個庫；本站原本的拍照方式照常 ----
+    const libBase = () => `${UP()}samples/${TR.g}/shared`;
+    const tLibCountFor = cid => (TR.libSel?.[cid] || []).reduce((s, lid) => s + (TR.libCounts?.[lid] || 0), 0);
+    const tLibSaveLibs = () => stPut(libBase() + "/libs.json", JSON.stringify({ libs: TR.libs }), "application/json").catch(e => toast("照片庫儲存失敗：" + e.message));
+    const tLibSaveSel = () => stPut(TR.B + "/shared_sel.json", JSON.stringify({ sel: TR.libSel }), "application/json").catch(e => toast("勾選儲存失敗：" + e.message));
+    async function tLibLoad() {
+      TR.libs = []; TR.libSel = {}; TR.libCounts = {}; TR.libFiles = {}; TR.libOpen = null; TR.libTarget = -1;
+      try {
+        let libs = (await stJSON(libBase() + "/libs.json"))?.libs;
+        if (!libs) { // 第一次：建預設「背景庫」，舊版散在共用區的照片搬進去
+          libs = [{ id: "bg", name: "背景庫" }];
+          const flat = await stList(libBase()).catch(() => []);
+          for (const x of flat) { if (x.name === "libs.json") continue; const p = `${libBase()}/${x.name}`; try { const r = await fetch(stURL(p)); if (r.ok) { await stPut(`${libBase()}/bg/${x.name}`, await r.blob(), "image/jpeg"); await stDel([p]) } } catch { } }
+          TR.libs = libs; await tLibSaveLibs();
+        }
+        TR.libs = libs;
+        TR.libSel = (await stJSON(TR.B + "/shared_sel.json"))?.sel || {};
+        await Promise.all(TR.libs.map(async l => { TR.libCounts[l.id] = (await stList(`${libBase()}/${l.id}`).catch(() => [])).length }));
+      } catch (e) { const el = $("#tshr"); if (el) el.innerHTML = `<h2>共用照片庫</h2><p class="mut">讀取失敗：${esc(e.message)}</p>`; return }
+      tLibRender(); tDraw();
     }
-    const tShrCount = () => { const e = $("#shrn"); if (e && TR.shr && TR.shr.count != null) e.textContent = `共 ${TR.shr.count} 張` };
-    function tShrShot() {
+    function tLibRender() {
+      const el = $("#tshr"); if (!el || !TR.libs) return;
+      if (TR.libTarget < 0 || !TR.cls[TR.libTarget]) { const bi = TR.cls.findIndex(c => vKind(c.name) === "bg"); TR.libTarget = bi >= 0 ? bi : 0 }
+      const tc = TR.cls[TR.libTarget], used = new Set(tc ? TR.libSel[tc.id] || [] : []);
+      el.innerHTML = `<h2>共用照片庫 <span class="mut">模組化・每站勾選取用</span></h2>
+      <p class="mut" style="margin:0 0 8px">把照片預先拍進各個庫（例如背景庫、零件籃庫），每一站勾選要用哪幾個庫，訓練時就會一起算進去。原本在本站按住大按鈕拍照片的方式照常可用，兩邊會加在一起。</p>
+      <div class="row" style="align-items:center;margin:0 0 4px"><span class="mut">勾選的庫用在</span>${TR.cls.map((c, i) => `<button class="${i === TR.libTarget ? "" : "ghost"}" data-libtarget="${i}">${esc(c.name)}</button>`).join("")}</div>
+      ${TR.z ? '<p class="mut" style="color:var(--warn)">目前在檢查區域模式：區域照片要框內畫面，共用庫不能用在區域上。切回「整張」再勾選。</p>' : ""}
+      ${TR.libs.map(l => `<div class="row" style="align-items:center;margin:8px 0">
+        <label style="display:flex;align-items:center;gap:6px;font-size:16px;min-width:130px"><input type="checkbox" data-libuse="${l.id}" ${used.has(l.id) ? "checked" : ""} ${TR.z ? "disabled" : ""} style="width:22px;height:22px"> ${esc(l.name)}</label>
+        <span class="mut">${TR.libCounts[l.id] || 0} 張</span>
+        <button class="ghost" data-libprev="${l.id}">${TR.libOpen === l.id ? "收起" : "預覽"}</button>
+        <button data-libshot="${l.id}" style="min-height:44px">按住拍照加入此庫</button>
+        <button class="ghost" data-libdel="${l.id}">刪除庫</button>
+      </div><div id="libprev-${l.id}"></div>`).join("")}
+      <div class="row" style="margin-top:10px"><input id="libnew" placeholder="新照片庫名稱，例如：零件籃庫" style="flex:1;min-width:180px"><button class="ghost" id="libadd">＋ 新增照片庫</button></div>`;
+      el.querySelectorAll("[data-libtarget]").forEach(x => x.onclick = () => { TR.libTarget = +x.dataset.libtarget; tLibRender() });
+      el.querySelectorAll("[data-libuse]").forEach(x => x.onchange = () => {
+        const c = TR.cls[TR.libTarget]; if (!c) return;
+        const s = new Set(TR.libSel[c.id] || []); x.checked ? s.add(x.dataset.libuse) : s.delete(x.dataset.libuse);
+        TR.libSel[c.id] = [...s]; tLibSaveSel(); tDraw();
+        toast(x.checked ? `✓ 「${c.name}」會使用這個庫，記得重新訓練並儲存模型` : `已取消「${c.name}」使用這個庫，記得重新訓練並儲存模型`);
+      });
+      el.querySelectorAll("[data-libprev]").forEach(x => x.onclick = async () => { TR.libOpen = TR.libOpen === x.dataset.libprev ? null : x.dataset.libprev; tLibRender(); if (TR.libOpen) await tLibPreview(TR.libOpen) });
+      el.querySelectorAll("[data-libshot]").forEach(b => {
+        const lid = b.dataset.libshot, go = e => { e.preventDefault(); if (TR.libIv) return; try { b.setPointerCapture(e.pointerId) } catch { } b.classList.add("on"); TR.libSess = 0; TR.libIv = setInterval(() => tLibShot(lid), 125) },
+          end = () => { if (!TR.libIv) return; clearInterval(TR.libIv); TR.libIv = 0; b.classList.remove("on"); toast(`已存入 ${TR.libSess || 0} 張`); tDraw() };
+        b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault();
+      });
+      el.querySelectorAll("[data-libdel]").forEach(x => x.onclick = async () => {
+        const l = TR.libs.find(y => y.id === x.dataset.libdel); if (!l || !confirm(`刪除「${l.name}」整個庫和裡面 ${TR.libCounts[l.id] || 0} 張照片？各站勾選也會一起取消。`)) return;
+        try { const a = await stList(`${libBase()}/${l.id}`).catch(() => []); if (a.length) await stDel(a.map(y => `${libBase()}/${l.id}/${y.name}`)) } catch (e) { return toast("刪除失敗：" + e.message) }
+        TR.libs = TR.libs.filter(y => y.id !== l.id); delete TR.libCounts[l.id];
+        Object.keys(TR.libSel).forEach(k => TR.libSel[k] = TR.libSel[k].filter(id => id !== l.id));
+        tLibSaveLibs(); tLibSaveSel(); tLibRender(); tDraw(); toast(`✓ 已刪除「${l.name}」`);
+      });
+      $("#libadd").onclick = () => {
+        const n = $("#libnew").value.trim(); if (!n) return toast("請輸入照片庫名稱");
+        const l = { id: "lib" + Date.now().toString(36), name: n.slice(0, 16) };
+        TR.libs.push(l); TR.libCounts[l.id] = 0; tLibSaveLibs(); tLibRender(); toast(`✓ 已新增「${l.name}」，按住拍照加入此庫就能預先拍照`);
+      };
+      if (TR.libOpen) tLibPreview(TR.libOpen);
+    }
+    async function tLibPreview(lid) {
+      const g = $("#libprev-" + lid); if (!g) return;
+      g.innerHTML = '<p class="mut">讀取中…</p>';
+      try { const a = await stList(`${libBase()}/${lid}`); TR.libFiles[lid] = a.map(x => `${libBase()}/${lid}/${x.name}`); TR.libCounts[lid] = a.length }
+      catch (e) { g.innerHTML = `<p class="mut">讀取失敗：${esc(e.message)}</p>`; return }
+      const files = TR.libFiles[lid];
+      g.innerHTML = files.length ? `<div class="shrgrid">${[...files].reverse().map(p => `<span class="sh"><img src="${stURL(p)}" loading="lazy" alt=""><i data-libphdel="${esc(p)}" title="刪除這張">✕</i></span>`).join("")}</div>` : '<p class="mut">這個庫還沒有照片，按住「拍照加入此庫」預先拍幾張。</p>';
+      g.querySelectorAll("[data-libphdel]").forEach(x => x.onclick = async () => {
+        if (!confirm("刪除這張照片？")) return;
+        try { await stDel([x.dataset.libphdel]); TR.libCounts[lid] = Math.max(0, (TR.libCounts[lid] || 1) - 1); await tLibPreview(lid); tDraw() } catch (e) { toast("刪除失敗：" + e.message) }
+      });
+    }
+    function tLibShot(lid) {
       const v = $("#tv"); if (!v || v.readyState < 2) return;
       vIn(v, 224).toBlob(b => {
-        if (!b) return; const p = `${shrPath()}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
-        TR.shrSess = (TR.shrSess || 0) + 1; if (TR.shr.count != null) { TR.shr.count++; tShrCount() }
-        stPut(p, b, "image/jpeg").then(() => { if (TR.shr.open) { TR.shr.files.push(p); tShrGrid() } }).catch(e => { if (!TR.shrWarn) { TR.shrWarn = 1; toast("共用庫上傳失敗：" + e.message) } });
+        if (!b) return; const p = `${libBase()}/${lid}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+        TR.libSess = (TR.libSess || 0) + 1; TR.libCounts[lid] = (TR.libCounts[lid] || 0) + 1;
+        stPut(p, b, "image/jpeg").catch(e => { if (!TR.libWarn) { TR.libWarn = 1; toast("照片庫上傳失敗：" + e.message) } });
       }, "image/jpeg", .85);
-    }
-    async function tShrLoad() {
-      $("#shrgrid").innerHTML = '<p class="mut">讀取共用照片中…</p>';
-      try { const a = await stList(shrPath()); TR.shr.files = a.map(x => `${shrPath()}/${x.name}`); TR.shr.count = a.length; tShrCount() }
-      catch (e) { $("#shrgrid").innerHTML = `<p class="mut">讀取失敗：${esc(e.message)}</p>`; return }
-      TR.shr.sel = new Set([...TR.shr.sel].filter(p => TR.shr.files.includes(p)));
-      tSharedBar(); tShrGrid();
-    }
-    function tSharedBar() {
-      const bar = $("#shrbar"); if (!bar || !TR.shr || !TR.shr.open) return;
-      if (TR.shr.target < 0 || !TR.cls[TR.shr.target]) { const bi = TR.cls.findIndex(c => vKind(c.name) === "bg"); TR.shr.target = bi >= 0 ? bi : 0 }
-      const n = TR.shr.sel.size, tc = TR.cls[TR.shr.target];
-      bar.innerHTML = `<div class="row" style="margin:10px 0;align-items:center"><span class="mut">已勾選 <b>${n}</b> 張</span><button class="ghost" id="shrall">全選</button><button class="ghost" id="shrnone">清除勾選</button></div>
-      <div class="row" style="margin:0 0 10px;align-items:center"><span class="mut">加入到</span>${TR.cls.map((c, i) => `<button class="${i === TR.shr.target ? "" : "ghost"}" data-shrt="${i}">${esc(c.name)}</button>`).join("")}<button id="shradd" ${n && tc ? "" : "disabled"}>加入勾選的 ${n} 張</button><button class="ghost" id="shrdel" ${n ? "" : "disabled"}>刪除勾選</button></div>
-      ${TR.z ? '<p class="mut" style="color:var(--warn)">目前在檢查區域模式：區域照片要框內畫面，共用庫的整張照片不能加進來。切回「整張」再取用。</p>' : ""}`;
-      bar.querySelectorAll("[data-shrt]").forEach(x => x.onclick = () => { TR.shr.target = +x.dataset.shrt; tSharedBar() });
-      $("#shrall").onclick = () => { TR.shr.sel = new Set(TR.shr.files); tSharedBar(); tShrGrid() };
-      $("#shrnone").onclick = () => { TR.shr.sel.clear(); tSharedBar(); tShrGrid() };
-      $("#shradd").onclick = tShrAdd;
-      $("#shrdel").onclick = async () => { const ps = [...TR.shr.sel]; if (!ps.length || !confirm(`從共用庫刪除勾選的 ${ps.length} 張？（已加入各站的照片不受影響）`)) return; try { await stDel(ps); TR.shr.sel.clear(); await tShrLoad(); toast(`✓ 已刪除 ${ps.length} 張`) } catch (e) { toast("刪除失敗：" + e.message) } };
-    }
-    function tShrGrid() {
-      const g = $("#shrgrid"); if (!g || !TR.shr) return;
-      g.innerHTML = TR.shr.files.length ? `<div class="shrgrid">${[...TR.shr.files].reverse().map(p => `<span class="sh ${TR.shr.sel.has(p) ? "on" : ""}" data-shrp="${esc(p)}"><img src="${stURL(p)}" loading="lazy" alt=""><i>${TR.shr.sel.has(p) ? "✓" : ""}</i></span>`).join("")}</div>` : '<p class="mut">共用庫還沒有照片。按住上面的按鈕，先預拍幾張進來吧。</p>';
-      g.querySelectorAll("[data-shrp]").forEach(x => x.onclick = () => { const p = x.dataset.shrp; TR.shr.sel.has(p) ? TR.shr.sel.delete(p) : TR.shr.sel.add(p); tSharedBar(); tShrGrid() });
-    }
-    async function tShrAdd() {
-      if (TR.z) return toast("檢查區域不能用共用庫整張照片，切回「整張」再取用");
-      const c = TR.cls[TR.shr.target]; if (!c) return;
-      const ps = [...TR.shr.sel]; let done = 0, skip = 0;
-      const btn = $("#shradd"); btn.disabled = 1;
-      for (const p of ps) {
-        const dest = `${TR.P}/${c.id}/shared-${p.split("/").pop()}`;
-        if (c.files.includes(dest)) { skip++; continue }
-        try { const r = await fetch(stURL(p)); if (!r.ok) throw Error(r.status); await stPut(dest, await r.blob(), "image/jpeg"); c.files.push(dest); done++ }
-        catch (e) { toast("加入失敗：" + e.message); break }
-        btn.textContent = `加入中 ${done + skip}/${ps.length}…`;
-      }
-      btn.disabled = 0; tDraw();
-      toast(`✓ 已加入「${c.name}」${done} 張${skip ? `（${skip} 張之前加過，略過）` : ""}，記得重新訓練並儲存模型`);
     }
     function tDraw() {
       const el = $("#tcls"); if (!el) return;
       el.innerHTML = TR.cls.map((c, i) => {
-        const k = vKind(c.name), n = c.files.length + c.local.length, th = [...c.files.map(p => ({ p, u: stURL(p) })), ...c.local].reverse().slice(0, 12);
-        return `<div class="card"><h2><span>${""} ${esc(c.name)}</span><span class="mut" id="tn${i}">${n} 張${n && n < 30 ? "（建議至少 50）" : ""}</span></h2>
+        const k = vKind(c.name), own = c.files.length + c.local.length, lib = TR.z ? 0 : tLibCountFor(c.id), n = own + lib, th = [...c.files.map(p => ({ p, u: stURL(p) })), ...c.local].reverse().slice(0, 12);
+        return `<div class="card"><h2><span>${""} ${esc(c.name)}</span><span class="mut" id="tn${i}">${n} 張${lib ? `（本站 ${own}＋共用庫 ${lib}）` : ""}${n && n < 30 ? "（建議至少 50）" : ""}</span></h2>
         <p class="mut" style="margin:0 0 8px">${TR.z ? ZHINT[k === "ok" ? "ok" : "ng"] : THINT[k]}</p><div class="thumbs" id="tth${i}">${th.map(tTh).join("")}</div>${n > 12 ? `<div class="mut" style="font-size:12px;margin-top:4px">顯示最新 12 張，共 ${n} 張。點照片上的 ✕ 可以刪除那一張。</div>` : n ? `<div class="mut" style="font-size:12px;margin-top:4px">點照片上的 ✕ 可以刪除那一張。</div>` : ""}
         <div class="row" style="margin-top:8px"><button class="ghost" data-x="${i}">清除這類全部照片</button>${c.id.startsWith("ng") ? `<button class="ghost" data-rm="${i}">刪除類別</button>` : ""}</div></div>`
       }).join("");
@@ -5232,7 +5252,7 @@ loadPreset(7);bomLoad();
           b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault(); tOneBtn()
         }
       }
-      tTot(); tSharedBar();
+      tTot(); tLibRender();
       el.onclick = e => { const t = e.target.closest(".th"); if (t) tDelOne(t.dataset.p) };
       el.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
         const c = TR.cls[+b.dataset.x]; if (!c.files.length && !c.local.length) return toast("這類還沒有照片"); if (!confirm(`刪除「${c.name}」的 ${c.files.length + c.local.length} 張照片？`)) return;
@@ -5262,20 +5282,23 @@ loadPreset(7);bomLoad();
       }
     }
     const tCnt = () => { const e = $("#tcnt"), c = TR.cls[TR.cur]; if (!e || !c) return; e.classList.add("on"); e.innerHTML = `${esc(c.name)}<br><span class="big2">+${TR.sess || 0}</span><br><small>這類共 ${c.files.length + c.local.length} 張</small>` };
-    const tTot = () => { const e = $("#ttot"); if (!e) return; const tot = TR.cls.reduce((s, c) => s + c.files.length + c.local.length, 0); e.innerHTML = `全部 <b>${tot}</b> 張${!TR.z ? `（${TR.cls.map(c => `${esc(c.name)} ${c.files.length + c.local.length}`).join("・")}）` : ""}${TR.up ? `　上傳中 ${TR.up}` : ""}` };
+    const tTot = () => { const e = $("#ttot"); if (!e) return; const cn = c => c.files.length + c.local.length + (TR.z ? 0 : tLibCountFor(c.id)), tot = TR.cls.reduce((s, c) => s + cn(c), 0); e.innerHTML = `全部 <b>${tot}</b> 張${!TR.z ? `（${TR.cls.map(c => `${esc(c.name)} ${cn(c)}`).join("・")}）` : ""}${TR.up ? `　上傳中 ${TR.up}` : ""}` };
     const tInfo = () => { tTot(); const e = $("#tinfo"); if (e) e.textContent = TR.up ? `上傳中 ${TR.up} 張…` : "照片已同步到雲端，其他手機也能接著拍" };
     const tImg = u => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = () => no(Error("照片讀取失敗")); im.src = u });
     async function tTrain() {
-      const use = TR.cls.filter(c => c.files.length + c.local.length > 0), pg = $("#tprog"), btn = $("#ttrain");
-      if (use.length < 2) return toast("啟動、結束、空桌・其他都要有照片，模型才分得出來（同一支鏡頭拍就好，不用切換前後鏡頭）"); const few = use.filter(c => c.files.length + c.local.length < 10); if (few.length) return toast(`「${few[0].name}」照片太少（至少 10 張）`);
+      const pg = $("#tprog"), btn = $("#ttrain"), libFiles = {};
+      if (!TR.z) for (const c of TR.cls) { libFiles[c.id] = []; for (const lid of (TR.libSel?.[c.id] || [])) { try { const a = await stList(`${libBase()}/${lid}`); libFiles[c.id].push(...a.map(x => `${libBase()}/${lid}/${x.name}`)) } catch { } } }
+      const cnt = c => c.files.length + c.local.length + (libFiles[c.id]?.length || 0);
+      const use = TR.cls.filter(c => cnt(c) > 0);
+      if (use.length < 2) return toast("啟動、結束、空桌・其他都要有照片，模型才分得出來（同一支鏡頭拍就好，不用切換前後鏡頭）"); const few = use.filter(c => cnt(c) < 10); if (few.length) return toast(`「${few[0].name}」照片太少（至少 10 張）`);
       const bgCls = TR.cls.find(c => vKind(c.name) === "bg");
-      if (!TR.z && (!bgCls || bgCls.files.length + bgCls.local.length < 10) && !confirm("還沒拍「空桌・其他」（或太少）：鏡頭亂掃到地板、空桌時很容易被誤判成「結束」直接完工。\n\n按「確定」先訓練，按「取消」回去補拍空桌・其他。")) return;
+      if (!TR.z && (!bgCls || cnt(bgCls) < 10) && !confirm("還沒拍「空桌・其他」（或太少）：鏡頭亂掃到地板、空桌時很容易被誤判成「結束」直接完工。\n\n按「確定」先訓練，按「取消」回去補拍空桌・其他。")) return;
       btn.disabled = 1; $("#tsave").disabled = 1; TR.live = 0; try {
         pg.textContent = "下載 AI 程式庫…"; await tfLibs();
         pg.textContent = "準備基礎模型（第一次要下載約 2 MB）…"; const m = await tmImage.createTeachable({ tfjsVersion: tf.version.tfjs, tmVersion: "2.4.7", packageVersion: tmImage.version, packageName: "@teachablemachine/image", modelName: `${TR.g}-${TR.st}${TR.role ? "-" + TR.role : ""}${TR.z ? "-" + TR.z.name : ""}`, imageSize: 224, labels: [] }, { version: 2, alpha: .35 });
-        m.setLabels(use.map(c => c.name)); const tot = use.reduce((s, c) => s + c.files.length + c.local.length, 0); let d = 0, bad = 0;
+        m.setLabels(use.map(c => c.name)); const tot = use.reduce((s, c) => s + cnt(c), 0); let d = 0, bad = 0;
         for (let i = 0; i < use.length; i++) {
-          const us = [...use[i].files.map(stURL), ...use[i].local.map(x => x.u)];
+          const us = [...use[i].files.map(stURL), ...(libFiles[use[i].id] || []).map(stURL), ...use[i].local.map(x => x.u)];
           for (let j = 0; j < us.length; j += 8) { await Promise.all(us.slice(j, j + 8).map(async u => { try { await m.addExample(i, await tImg(u)) } catch { bad++ } d++ })); pg.textContent = `讀取照片 ${d}/${tot}${bad ? `（${bad} 張失敗略過）` : ""}` }
         }
         pg.textContent = "訓練中…"; let last = {}; await m.train({ denseUnits: 100, epochs: 50, learningRate: .001, batchSize: 16 }, { onEpochEnd: (e, l) => { last = l; pg.textContent = `訓練中… ${e + 1}/50　準確率 ${Math.round((l.acc ?? l.accuracy ?? 0) * 100)}%` } });
