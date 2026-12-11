@@ -2182,7 +2182,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
 
 <div class="card">
   <h2>預測：四筆實測 → 產生大量資料</h2>
-  <p class="mut" style="margin-top:0">手邊只有四筆實測工時也能預測：選工站、填四筆秒數，選一條分配曲線和標準差，系統就產生大量模擬資料，算出平均、標準差和百分位，再套回工站跑模擬。標準差留空就用四筆實測的樣本標準差。</p>
+  <p class="mut" style="margin-top:0">手邊只有四筆實測工時也能預測：選工站、填四筆秒數，選一條分配曲線和標準差，系統就產生大量模擬資料，算出平均、標準差和百分位，再套回工站跑模擬。標準差留空就用四筆實測的樣本標準差。在最上面匯入 CSV 後，這四格會自動幫你填好。</p>
   <div class="row">
     <label class="mut">工站 <select id="pdSt"></select></label>
     <label class="mut">實測1 <input id="pd1" type="number" min="0" step="0.1"></label>
@@ -2648,6 +2648,7 @@ function impRender(){
   $("#impExcl").onchange=impRender;
   $("#impClear").onclick=()=>{impRows=[];impFiles=[];impRender();toast("已清除匯入資料")};
   $("#impApply").onclick=()=>impApply(g,round,out,rows,span);
+  pdFillFromImport();
 }
 function impApply(g,round,out,rows,span){
   if(!out.length)return toast("沒有可套用的資料");
@@ -2665,13 +2666,27 @@ function impApply(g,round,out,rows,span){
   const v=document.querySelector("#verdict");if(v)v.scrollIntoView({behavior:"smooth",block:"center"});
 }
 
+function pdFillFromImport(){
+  if(!impRows.length)return;
+  const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
+  const g=$("#impG")?$("#impG").value:(groups[0]||"");
+  const round=$("#impRound")?$("#impRound").dataset.v:"";
+  const excl=$("#impExcl")?$("#impExcl").checked:true;
+  const order=["ST01","ST02","ST03","ST04","ST05","ST06","ST07"];
+  const st=order[+$("#pdSt").value]||"ST01";
+  const d=impRows.filter(r=>(!g||r.g===g)&&(!round||r.round===round)&&r.st===st&&(!excl||r.d>=5)).map(r=>r.d).sort((a,b)=>a-b);
+  if(d.length<2)return;
+  const pick=[.125,.375,.625,.875].map(p=>d[Math.min(d.length-1,Math.floor(d.length*p))]);
+  pick.forEach((v,i)=>{const e=$("#pd"+(i+1));e.value=+v.toFixed(1);e.style.outline=""});
+}
+
 // ---------- 預測：四筆實測產生大量資料 ----------
 let pdData=null;
 function pdSyncSt(){const el=$("#pdSt");if(!el)return;const cur=+el.value||0;
   el.innerHTML=M.stations.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join("");
   el.value=cur<M.stations.length?cur:0;
   [1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+M.stations[+el.value].ct})}
-$("#pdSt").onchange=()=>{const s=M.stations[+$("#pdSt").value];if(s)[1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+s.ct})};
+$("#pdSt").onchange=()=>{const s=M.stations[+$("#pdSt").value];if(s)[1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+s.ct});pdFillFromImport()};
 function pdSample(r,dist,m,sd){
   if(dist==="exp")return -Math.log(1-r())*m;
   if(!(sd>0))return m;
@@ -2681,8 +2696,15 @@ function pdSample(r,dist,m,sd){
   return sampleT(r,m,sd/m);
 }
 $("#pdGen").onclick=()=>{
-  const xs=[1,2,3,4].map(i=>+$("#pd"+i).value).filter(x=>x>0);
-  if(xs.length<2)return toast("至少填兩筆實測秒數（四筆最好）");
+  const els=[1,2,3,4].map(i=>$("#pd"+i));
+  const xs=els.map(e=>+e.value).filter(x=>x>0);
+  if(xs.length<2){
+    els.forEach(e=>e.style.outline=+e.value>0?"":"2px solid var(--bad)");
+    $("#pdOut").innerHTML=`<div class="banner warn">先填實測秒數再按產生：四格都填最好，至少兩格。灰色的「約 XX」只是提示，不是已經填好的數字。${impRows.length?"":"也可以先在最上面匯入 CSV，系統會自動幫你填這四格。"}</div>`;
+    const first=els.find(e=>!(+e.value>0));if(first)first.focus();
+    return;
+  }
+  els.forEach(e=>e.style.outline="");
   const m=xs.reduce((a,b)=>a+b,0)/xs.length;
   const sdAuto=Math.sqrt(xs.reduce((a,x)=>a+(x-m)*(x-m),0)/(xs.length-1));
   const sdIn=+$("#pdSd").value,sd=sdIn>0?sdIn:sdAuto;
@@ -2705,6 +2727,7 @@ $("#pdGen").onclick=()=>{
    <div class="row" style="justify-content:space-between"><span class="mut">最快 ${f1(lo,1)} 秒</span><span class="mut">最慢 ${f1(hi,1)} 秒</span></div>
    <p class="mut">前 20 筆：${data.slice(0,20).map(x=>f1(x,1)).join("、")}…</p>`;
   $("#pdApply").disabled=false;$("#pdCsv").disabled=false;
+  $("#pdOut").scrollIntoView({behavior:"smooth",block:"nearest"});
 };
 $("#pdApply").onclick=()=>{if(!pdData)return;const s=M.stations[pdData.st];if(!s)return toast("工站不存在，請重新產生");
   s.ct=+pdData.mean.toFixed(1);s.cv=+(pdData.sd/pdData.mean).toFixed(2);s.n=pdData.data.length;
