@@ -4901,7 +4901,7 @@ loadPreset(7);bomLoad();
       }
       if (k === "bg" && stable(3)) T.dualNeedClear = false;
       if (k !== "ok" && k !== "work" && k !== "ng" && stable(3)) T.dualNeedClear = false;
-      if (T.dualSession && !T.dualNeedClear && (k === "ok" || k === "ng") && a.p >= .8 && stable(Math.max(3, Math.ceil((S.vend || 1.5) / .35)))) await dualFinishSession();
+      if (T.dualSession && !T.dualNeedClear && (k === "ok" || k === "ng") && a.p >= .9 && stable(Math.max(3, Math.ceil((S.vend || 1.5) / .35)))) await dualFinishSession();
       return T.dualSession ? `追蹤 ${T.dualSession.product_id}；鏡頭 B 看到「結束」就結束計時。` : `等待前站交接／進站鏡頭開工；目前沒有待完工產品。`;
     }
     async function dualCameraView(q) {
