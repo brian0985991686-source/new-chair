@@ -2053,35 +2053,35 @@
    LAYOUT 上：資料來源與參數；中：模擬工廠；下：緩衝分析、AI × 碳排、輸出 */
 :root{color-scheme:dark;--bg:#07090a;--card:#101514;--ink:#e8f1ee;--mut:#8aa098;--line:#1f2b28;--pri:#2dd4bf;--pri2:#0f2e29;--bad:#f87171;--bad2:#2a1214;--warn:#fbbf24;--warn2:#2b2108;--ok:#4ade80;--ok2:#0f2a1a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{max-width:1100px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.logo{font-weight:800;font-size:18px;margin-right:auto}.logo small{display:block;font-size:11px;font-weight:500;color:var(--mut)}
+.logo{font-weight:800;font-size:18px;margin-right:auto}.logo small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
 select,input,button{font:inherit;color:inherit}
-select,input{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 9px;min-height:36px}
-input[type=number]{width:74px}input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--pri)}
-button,.btn{background:var(--pri);color:#03211d;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:40px}
+select,input{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font-size:16px}
+input[type=number]{width:80px}input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--pri)}
+button,.btn{background:var(--pri);color:#03211d;border:0;border-radius:12px;padding:10px 18px;font-weight:700;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:opacity .15s}button:active,.btn:active{opacity:.8}
 button.ghost{background:transparent;color:var(--pri);border:1px solid var(--pri)}button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--pri);outline-offset:2px}
-main{max-width:1100px;margin:auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-.card h2{font-size:16px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+main{max-width:1100px;margin:auto;padding:20px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
+.card h2{font-size:17px;font-weight:700;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 h1{font-size:clamp(22px,3.4vw,32px);line-height:1.15;margin:4px 0 6px;text-wrap:balance}
 .lede{color:var(--mut);margin:0 0 14px;max-width:70ch}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
-.kpi{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-.kpi b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mut)}.kpi.good b{color:var(--ok)}.kpi.bad b{color:var(--bad)}
-.banner{padding:10px 14px;border-radius:12px;background:var(--pri2);color:var(--pri);font-weight:600;margin:10px 0}.banner.bad{background:var(--bad2);color:var(--bad)}.banner.warn{background:var(--warn2);color:var(--warn)}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mut{color:var(--mut);font-size:13px}
-.tw,.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
-td input[type=number]{width:64px}td input.nm{width:130px}
-.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--bad);color:#fff;margin-left:6px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--mut)}.kpi.good b{color:var(--ok)}.kpi.bad b{color:var(--bad)}
+.banner{padding:12px 16px;border-radius:12px;background:var(--pri2);color:var(--pri);font-weight:600;margin:10px 0}.banner.bad{background:var(--bad2);color:var(--bad)}.banner.warn{background:var(--warn2);color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.mut{color:var(--mut);font-size:14px}
+.tw,.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:13px}
+td input[type=number]{width:76px}td input.nm{width:140px}
+.tag{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--bad);color:#fff;margin-left:6px}
 .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);min-width:160px}.sb i{display:block;height:100%}
 .lg{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12px;color:var(--mut)}.lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.quick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.quick>div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}.quick b{font-size:13px}.quick input[type=number]{width:62px;min-height:32px;padding:4px 6px}.quick .e{border-style:dashed}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.quick>div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}.quick b{font-size:13px}.quick input[type=number]{width:70px;min-height:40px;padding:6px 8px}.quick .e{border-style:dashed}
 .tabs{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:12px;flex-wrap:wrap}
-.tabs button{background:transparent;color:var(--mut);min-height:36px;padding:6px 12px}.tabs button.on{background:var(--pri);color:#03211d}
+.tabs button{background:transparent;color:var(--mut);min-height:40px;padding:6px 14px}.tabs button.on{background:var(--pri);color:#03211d}
 #fac{position:relative;height:300px;min-width:620px}#fac canvas{position:absolute;inset:0;width:100%;height:100%}
 .fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
@@ -2090,11 +2090,16 @@ td input[type=number]{width:64px}td input.nm{width:130px}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .cmp>div{border:1px solid var(--line);border-radius:14px;padding:12px}.cmp h3{margin:0 0 6px;font-size:14px}
 .hb{display:grid;grid-template-columns:7.5em 1fr 5.5em;gap:8px;align-items:center;font-size:13px;margin:5px 0}.hb .t{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.hb .t i{display:block;height:100%;border-radius:0 4px 4px 0}.hb b{text-align:right;font-variant-numeric:tabular-nums}
-details{margin-top:8px}summary{cursor:pointer;color:var(--pri);font-weight:600}
+details{margin-top:8px}summary{cursor:pointer;color:var(--pri);font-weight:600;min-height:44px;display:flex;align-items:center}
 pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;overflow-x:auto;max-height:260px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw}#toast.on{opacity:1}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
-@media(max-width:600px){.logo small{display:none}table{font-size:13px}}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:28px 16px;text-align:center;cursor:pointer;display:grid;gap:6px;justify-items:center;transition:border-color .15s,background .15s}
+.drop:hover,.drop.on{border-color:var(--pri);background:var(--pri2)}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{background:transparent;color:var(--mut);min-height:38px;padding:6px 14px;border-radius:9px;font-weight:600}
+.seg button.on{background:var(--pri);color:#03211d}
+@media(max-width:600px){.logo small{display:none}table{font-size:14px}main{padding:16px 12px}.card{padding:16px}}
 </style>
 </head>
 <body>
@@ -2104,7 +2109,19 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
 </div></header>
 <main>
 <h1>模擬工廠：先在電腦裡試，再上產線</h1>
-<p class="lede">載入同學實際掃 QR 的工時，系統自動算出每站的平均時間與變異，再用離散事件模擬跑上百次，找出「中間要放幾個半成品才不會卡住」，並比較有無 AI 影像辨識時的報廢與碳排。</p>
+<p class="lede">匯入同學實際掃 QR 的工時檔案，系統自動算出每站的平均時間與變異，再用離散事件模擬跑上百次，找出「中間要放幾個半成品才不會卡住」，並比較有無 AI 影像辨識時的報廢與碳排。</p>
+
+<div class="card">
+  <h2>匯入實測檔案</h2>
+  <p class="mut" style="margin-top:0">把計時頁匯出的 CSV 拖進來（可多個檔案），系統自動算每站平均與變異，套進模擬。支援 ie_chair_data 格式。</p>
+  <div id="impDrop" class="drop" role="button" tabindex="0" aria-label="選擇或拖放 CSV 檔案">
+    <div style="font-size:28px;line-height:1;color:var(--pri)">⇪</div>
+    <div><b>拖放 CSV 到這裡</b>，或點選檔案</div>
+    <div class="mut">可一次選多個檔案，例如 G19、G20、G23</div>
+  </div>
+  <input id="impFile" type="file" accept=".csv,text/csv" multiple hidden>
+  <div id="impOut"></div>
+</div>
 
 <div class="card">
   <input type="hidden" id="g" value="G01"><input type="hidden" id="r" value="1">
@@ -2553,6 +2570,100 @@ $("#spd").onchange=()=>{if(playing){ft=last.T*tl.value/1000;t0=performance.now()
 function step(n){if(!playing)return;const t=Math.min(last.T,ft+(n-t0)/1000*+$("#spd").value);tl.value=t/last.T*1000;drawAt(t);if(t>=last.T){setPlay(false);return}requestAnimationFrame(step)}
 const ro=new ResizeObserver(()=>last&&drawAt(last.T*tl.value/1000));ro.observe($("#fac"));
 function startAnim(){layout();tl.value=0;if(rm){tl.value=1000;drawAt(last.T);setPlay(false)}else{drawAt(0);setPlay(true)}}
+
+// ---------- 匯入實測檔案 ----------
+let impRows=[],impFiles=[];
+const impDrop=$("#impDrop"),impFile=$("#impFile");
+impDrop.onclick=()=>impFile.click();
+impDrop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();impFile.click()}};
+["dragover","dragenter"].forEach(ev=>impDrop.addEventListener(ev,e=>{e.preventDefault();impDrop.classList.add("on")}));
+["dragleave","drop"].forEach(ev=>impDrop.addEventListener(ev,e=>{e.preventDefault();impDrop.classList.remove("on")}));
+impDrop.addEventListener("drop",e=>impRead(e.dataTransfer.files));
+impFile.onchange=()=>{impRead(impFile.files);impFile.value=""};
+function impParse(text){
+  text=text.replace(/^\ufeff/,"");
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===","){row.push(cur);cur=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cur);cur="";if(row.some(x=>x!==""))rows.push(row);row=[]}
+    else cur+=c}
+  if(cur!==""||row.length){row.push(cur);if(row.some(x=>x!==""))rows.push(row)}
+  if(rows.length<2)return[];
+  const head=rows[0].map(h=>h.trim()),ix=n=>head.indexOf(n);
+  const iG=ix("group_id"),iR=ix("round_flow_id"),iS=ix("station_id"),iD=ix("duration_sec"),iSt=ix("start_time"),iF=ix("finish_time");
+  if(iS<0||iD<0)return null;
+  return rows.slice(1).map(r=>({g:iG>=0?r[iG]:"",round:iR>=0?r[iR]:"",st:r[iS],d:+r[iD],
+    start:iSt>=0?Date.parse(r[iSt]):NaN,finish:iF>=0?Date.parse(r[iF]):NaN})).filter(x=>x.st&&x.d>0);
+}
+async function impRead(files){
+  const list=[...files].filter(f=>/\.csv$/i.test(f.name)||f.type.includes("csv"));
+  if(!list.length)return toast("請選擇 CSV 檔案");
+  let added=0;const bad=[];
+  for(const f of list){
+    const parsed=impParse(await f.text());
+    if(!parsed||!parsed.length){bad.push(f.name);continue}
+    impRows.push(...parsed);impFiles.push(f.name);added+=parsed.length;
+  }
+  if(bad.length)toast("讀不懂的檔案："+bad.join("、")+"（需要 station_id 與 duration_sec 欄位）");
+  if(added)toast(`✓ 已匯入 ${added} 筆`);
+  impRender();
+}
+function impStats(rows,excl){
+  const by={};let dropped=0;
+  rows.forEach(r=>{if(excl&&r.d<5){dropped++;return}(by[r.st]??=[]).push(r.d)});
+  const out=Object.keys(by).sort().map(st=>{const d=by[st],n=d.length,m=d.reduce((a,b)=>a+b,0)/n,
+    sd=n>1?Math.sqrt(d.reduce((a,x)=>a+(x-m)*(x-m),0)/(n-1)):0;
+    return{st,n,m,sd,cv:m?sd/m:0,min:Math.min(...d),max:Math.max(...d)}});
+  return{out,dropped};
+}
+function impRender(){
+  const el=$("#impOut");if(!impRows.length){el.innerHTML="";return}
+  const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
+  const g0=$("#impG")?$("#impG").value:"";
+  const g=groups.includes(g0)?g0:(groups[0]||"");
+  const rounds=[...new Set(impRows.filter(r=>!g||r.g===g).map(r=>r.round).filter(Boolean))].sort();
+  const r0=$("#impRound")?$("#impRound").dataset.v:"";
+  const round=rounds.includes(r0)?r0:"";
+  const excl=$("#impExcl")?$("#impExcl").checked:true;
+  const rows=impRows.filter(r=>(!g||r.g===g)&&(!round||r.round===round));
+  const{out,dropped}=impStats(rows,excl);
+  const span=rows.length&&isFinite(rows[0].start)?(Math.max(...rows.map(r=>r.finish))-Math.min(...rows.map(r=>r.start)))/1000:NaN;
+  el.innerHTML=`
+   <div class="row" style="margin-top:16px">
+     ${groups.length>1?`<label class="mut">組別 <select id="impG">${groups.map(x=>`<option ${x===g?"selected":""}>${esc(x)}</option>`).join("")}</select></label>`:`<span class="mut">組別 <b style="color:var(--ink)">${esc(g||"—")}</b></span>`}
+     <span class="seg" id="impRound" data-v="${esc(round)}" role="group" aria-label="場次"><button data-r="" class="${round===""?"on":""}">全部場次</button>${rounds.map(x=>`<button data-r="${esc(x)}" class="${round===x?"on":""}">${esc(x)}</button>`).join("")}</span>
+     <label class="mut" style="display:inline-flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="impExcl" ${excl?"checked":""}> 排除異常值（&lt;5 秒）</label>
+   </div>
+   <p class="mut">${esc(impFiles.join("、"))}・共 ${impRows.length} 筆，目前選取 ${rows.length} 筆${dropped?`，已排除 ${dropped} 筆異常`:""}${round&&isFinite(span)?`・實際總時間 ${mmss(span)}`:""}</p>
+   <div class="tw"><table><tr><th>工站<th>筆數<th>平均（秒）<th>標準差<th>CV<th>最快<th>最慢</tr>
+   ${out.map(x=>`<tr><td><b>${esc(x.st)}</b><td>${x.n}<td>${f1(x.m,1)}<td>${f1(x.sd,1)}<td>${f1(x.cv,2)}<td>${f1(x.min,0)}<td>${f1(x.max,0)}</tr>`).join("")}</table></div>
+   <div class="row" style="margin-top:16px">
+     <button id="impApply">套用到模擬並執行</button>
+     <button id="impClear" class="ghost">清除匯入</button>
+   </div>`;
+  if($("#impG"))$("#impG").onchange=impRender;
+  document.querySelectorAll("#impRound button").forEach(b=>b.onclick=()=>{$("#impRound").dataset.v=b.dataset.r;impRender()});
+  $("#impExcl").onchange=impRender;
+  $("#impClear").onclick=()=>{impRows=[];impFiles=[];impRender();toast("已清除匯入資料")};
+  $("#impApply").onclick=()=>impApply(g,round,out,rows,span);
+}
+function impApply(g,round,out,rows,span){
+  if(!out.length)return toast("沒有可套用的資料");
+  if(M.stations.length!==7)loadPreset(7);
+  const order=["ST01","ST02","ST03","ST04","ST05","ST06","ST07"];
+  let applied=0;
+  out.forEach(x=>{const i=order.indexOf(x.st);if(i<0||!M.stations[i])return;
+    M.stations[i].ct=+x.m.toFixed(1);M.stations[i].cv=+x.cv.toFixed(2);M.stations[i].n=x.n;applied++});
+  const chairs=rows.filter(r=>r.st==="ST07").length;
+  if(chairs>0){M.N=chairs;M.H=0}
+  src=`${g||"匯入"} 實測${round?" "+round:""}（${rows.length} 筆）`;
+  M.measured=round&&isFinite(span)?{span,src:`${g} ${round} 實測`}:null;
+  render();
+  toast(`✓ 已套用 ${applied} 站實測數據，模擬已重跑`);
+  const v=document.querySelector("#verdict");if(v)v.scrollIntoView({behavior:"smooth",block:"center"});
+}
 
 // ---------- 預測：四筆實測產生大量資料 ----------
 let pdData=null;
