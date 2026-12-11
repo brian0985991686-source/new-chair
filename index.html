@@ -836,7 +836,7 @@ async function qrTimerHub(){
   };
   const cards=`<div class="grid">${sts.map(s=>{const pd=fl.filter(f=>(f.next_station_id||"").trim()===s).length,c=cf[s]??={},nm=(fl.find(f=>f.station_id.trim()===s)||{}).station_name||"",savedMode=modeMeta[c.mode]?c.mode:"compat",mode=isGuest()?"compat":savedMode;
     return`<div class="qc"><h3>${g}・${s}</h3><div class="mut">${nm?esc(nm)+" · ":""}${pd?"接收半成品":"起始站"}</div><div class="q" id="q_${s}"></div>
-    ${adm()?`<input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}>`:""}`:""}
+    ${adm()?`<input data-s="${s}" data-k="part" placeholder="完工料號 例如 ASM1" value="${esc(c.part)}"><input data-s="${s}" data-k="vm" placeholder="影像模型網址（Teachable Machine）" value="${esc(c.vm)}">${pd?`<input data-s="${s}" data-k="sub" type="number" min="0" placeholder="站前初始備料（套）" value="${c.sub??""}"><input data-s="${s}" data-k="lim" type="number" min="0" placeholder="半成品 WIP 上限（0＝∞）" value="${c.lim??""}"><input data-s="${s}" data-k="rn" placeholder="專屬零件（如螺絲料盒）" value="${esc(c.rn)}"><input data-s="${s}" data-k="ri" type="number" min="0" placeholder="零件初始備料（顆）" value="${c.ri??""}">`:""}`:""}
     <div class="station-mode">
       <div class="station-mode-top"><label>本站操作模式 <select data-mode-st="${s}"><option value="compat" ${mode==="compat"?"selected":""}>按鈕／QR 相容模式</option><option value="dual" ${mode==="dual"?"selected":""} ${isGuest()?"disabled":""}>雙手機自動模式${isGuest()?"（需登入）":""}</option><option value="hybrid" ${mode==="hybrid"?"selected":""} ${isGuest()?"disabled":""}>雙手機＋手動備援${isGuest()?"（需登入）":""}</option></select></label><span class="mode-tag ${modeMeta[mode].tag}">${mode==="compat"?"保留舊操作":mode==="dual"?"自動感測":"可手動接管"}</span></div>
       <div class="station-mode-help" data-mode-help="${s}">${modeMeta[mode].help}${isGuest()?" 訪客可使用相容模式；跨手機同步需兩支手機登入同一帳號。":""}</div>
@@ -1013,9 +1013,9 @@ const TMB="https://teachablemachine.withgoogle.com/models/";
 const tmURL=v=>{v=(v||"").trim();if(!v)return"";if(!/^https?:\/\//i.test(v))v=TMB+v;try{const u=new URL(v);if(u.protocol!=="https:")return"";return v.replace(/(model\.json|metadata\.json)?$/,"").replace(/\/?$/,"/")}catch{return""}};
 const tmID=v=>{const u=tmURL(v);return u.startsWith(TMB)?u.slice(TMB.length).replace(/\/$/,""):u};
 // 類別名稱 → 種類：bg 空桌／work 組裝中／ok 完成（良品）／ng 不良（名稱＝原因）
-const vKind=n=>/^\s*(組裝中|組裝|作業中|進行中|work|wip|assembl)/i.test(n)?"work":/^\s*(ok|good|pass|正確|良品|合格|完成|done)/i.test(n)?"ok":/^\s*(bg|background|背景|空|無|none|empty)/i.test(n)?"bg":"ng";
+const vKind=n=>/^\s*(非空桌|有產品|有東西|組裝中|組裝|作業中|進行中|work|wip|assembl)/i.test(n)?"work":/^\s*(ok|good|pass|正確|良品|合格|完成|done)/i.test(n)?"ok":/^\s*(bg|background|背景|空|無|none|empty)/i.test(n)?"bg":"ng";
 const vWhy=n=>String(n).replace(/^\s*(ng|不良|錯誤)[\s\-_:：]*/i,"").trim().slice(0,20)||"不良";
-const vTxt=a=>a.k==="ok"?`完成・正確（${Math.round(a.p*100)}%）`:a.k==="bg"?`空桌（${Math.round(a.p*100)}%）`:a.k==="work"?`組裝中（${Math.round(a.p*100)}%）`:`${esc(vWhy(a.c))}（${Math.round(a.p*100)}%）`;
+const vTxt=a=>a.k==="ok"?`完成・正確（${Math.round(a.p*100)}%）`:a.k==="bg"?`空桌（${Math.round(a.p*100)}%）`:a.k==="work"?`非空桌（${Math.round(a.p*100)}%）`:`${esc(vWhy(a.c))}（${Math.round(a.p*100)}%）`;
 const loadJS=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`)&&loadJS[u])return ok();const s=document.createElement("script");s.src=u;s.onload=()=>{loadJS[u]=1;ok()};s.onerror=()=>{s.remove();no(Error("無法下載辨識程式庫，請檢查網路"))};document.head.append(s)});
 const tfLibs=async()=>{if(window.tmImage)return;
   await loadJS("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js").catch(()=>loadJS("https://unpkg.com/@tensorflow/tfjs@1.3.1/dist/tf.min.js"));
@@ -1053,7 +1053,7 @@ async function vLoad(raw,own){const u=own?raw:tmURL(raw),st=$("#vst");V.m=null;V
   st.textContent="載入中…";try{await tfLibs();const t="?t="+Date.now();
     const m=await tmImage.load(u+"model.json"+t,u+"metadata.json"+t),L=m.getClassLabels();V.m=m;V.url=u;V.L=L;V.bg=L.some(x=>vKind(x)==="bg");V.work=L.some(x=>vKind(x)==="work");
     st.textContent=own?"✓ 已啟用（訓練頁的模型）":"✓ 已啟用";const col={ok:"ok",bg:"mut",work:"warn",ng:"bad"};
-    $("#vsm").innerHTML="類別："+L.map(x=>`<b style="color:var(--${col[vKind(x)]})">${esc(x)}</b>`).join("、")+(L.some(x=>vKind(x)==="ok")?"":"　沒有「完成／OK」類別，所有結果都會被當成不良")+(V.bg?"":"　（沒有「空桌」類別，無法自動計時）")+(V.bg&&!V.work?"　（沒有「組裝中」類別：只會自動開工，完工請手動按）":"");
+    $("#vsm").innerHTML="類別："+L.map(x=>`<b style="color:var(--${col[vKind(x)]})">${esc(x)}</b>`).join("、")+(L.some(x=>vKind(x)==="ok"||vKind(x)==="work")?"":"　沒有「非空桌」類別")+(V.bg?"":"　（沒有「空桌」類別，無法自動計時）")+"";
     if(S.tmode==="btn")await vCam(1);V.live=1;V.sk=null;vLoop(V.gen);V.zones=[];if(own)vZLoad(V.gen)}
   catch(e){V.m=null;if(own){st.textContent="此站還沒有訓練好的整體模型（到上方「訓練」頁建立），計時照常";const g=V.gen;V.zones=[];vZLoad(g).then(()=>{if(V.gen===g&&V.zones.length){st.textContent="✓ 只啟用區域檢查（還沒有整體模型）";if(S.tmode==="btn")vCam(1)}});return}st.textContent="載入失敗："+(e.message||e);toast("AI 模型載入失敗，計時照常運作")}}
 // ---- 自動計時：狀態機＋去抖動 ----
@@ -1187,8 +1187,8 @@ async function dualFinishSession(manual=false){
   try{
     const ai=V.m?await vJudge():null,zr=await vZJudge();
     const manualReason=$("#dualReason")?.value||"";
-    const bad=!!manualReason||!ai||ai.k!=="ok"||ai.p<S.vth||zr.some(z=>z.k==="ng"&&z.p>=S.vth);
-    const why=manualReason||(!ai?"未取得影像模型－需人工覆核":ai.k!=="ok"?vWhy(ai.c):ai.p<S.vth?"AI信心不足－需人工覆核":(zr.find(z=>z.k==="ng"&&z.p>=S.vth)||{}).name||"");
+    const bad=!!manualReason||!ai||(ai.k!=="ok"&&ai.k!=="work")||ai.p<S.vth||zr.some(z=>z.k==="ng"&&z.p>=S.vth);
+    const why=manualReason||(!ai?"未取得影像模型－需人工覆核":(ai.k!=="ok"&&ai.k!=="work")?vWhy(ai.c):ai.p<S.vth?"AI信心不足－需人工覆核":(zr.find(z=>z.k==="ng"&&z.p>=S.vth)||{}).name||"");
     const status=bad?`REWORK:AI-${String(why).slice(0,30)}`:"COMPLETED";
     const qc={class_name:ai?.c||null,confidence:ai?.p??null,passed:!bad,reason:why||null,zones:zr.map(z=>({name:z.name,result:z.c,confidence:z.p,passed:z.k==="ok"}))};
     const existing=await api(`event?station_session_id=eq.${encodeURIComponent(session.id)}&select=id`);
@@ -1220,8 +1220,8 @@ async function dualHandlePrediction(a,k,now,v,stable){
     return T.dualSeenEmpty?"已就緒：產品進入畫面後自動開工。":"先讓鏡頭看到空桌約 1 秒，完成感測校正。";
   }
   if(k==="bg"&&stable(3))T.dualNeedClear=false;
-  if(T.dualSession&&!T.dualNeedClear&&(k==="ok"||k==="ng")&&a.p>=VMIN&&stable(Math.max(3,Math.ceil((S.vend||1.5)/.35))))await dualFinishSession();
-  return T.dualSession?`追蹤 ${T.dualSession.product_id}；出現完成品或不良品時自動品檢。`:`等待前站交接／進站鏡頭開工；目前沒有待完工產品。`;
+  if(T.dualSession&&!T.dualNeedClear&&(k==="ok"||k==="ng"||k==="work")&&a.p>=VMIN&&stable(Math.max(3,Math.ceil((S.vend||1.5)/.35))))await dualFinishSession();
+  return T.dualSession?`追蹤 ${T.dualSession.product_id}；鏡頭 B 看到非空桌就結束計時。`:`等待前站交接／進站鏡頭開工；目前沒有待完工產品。`;
 }
 async function dualCameraView(q){
   if(!AU.s||isGuest()){
@@ -1229,14 +1229,14 @@ async function dualCameraView(q){
     $("#dualLogin").onclick=()=>guestToLogin();return;
   }
   T.dual=1;T.dualRole=q.camera;T.dualFallback=q.fallback==="1";T.dualSession=null;T.dualNeedClear=q.camera==="exit"?false:true;T.dualSeenEmpty=false;T.dualBusy=0;S.tmode="dual";
-  const title=T.dualRole==="entry"?"📥 進站鏡頭｜自動開始計時":"📤 出站鏡頭｜自動結束＋AI 品檢";
+  const title=T.dualRole==="entry"?"📥 鏡頭 A｜非空桌＝開始計時":"📤 鏡頭 B｜非空桌＝結束計時";
   $("#app").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${title}</h2><div class="mut">${esc(T.g)}・${esc(T.st)}｜${T.r==="OFFICIAL"?"正式實作":"第 "+esc(T.r)+" 次測試"}</div></div><a class="btn ghost" href="#/timer">返回工站列表</a></div><p class="mut">此手機只負責本站的${T.dualRole==="entry"?"進站感測與開工":"出站感測、成品拍攝與 AI 品檢"}。另一支手機請選擇相反的鏡頭角色，並登入同一帳號。</p></div>
   <div id="dualStatus" class="banner">尚未啟動鏡頭。按下方按鈕允許使用相機。</div>
   <div class="kpis"><div class="kpi"><b id="dualProduct">等待產品</b><span>目前產品編號</span></div><div class="kpi"><b id="dualStarted">--</b><span>本站開始時間</span></div><div class="kpi"><b>${T.dualRole==="entry"?"START":"END + QC"}</b><span>此手機角色</span></div></div>
   <div class="card"><div style="max-width:560px;margin:auto"><video id="vv" playsinline muted style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#000"></video>${camBar()}<div class="row" style="justify-content:center;margin-top:12px"><button id="dualCamStart" class="act">啟動此手機鏡頭</button><button id="dualCamStop" class="ghost">停止鏡頭</button></div><p id="vl" class="vl" style="margin-top:12px">AI 模型載入中…</p></div></div>
   ${T.dualFallback?`<div class="card"><h2>手動備援操作 <span class="mode-tag hybrid">混合備援已啟用</span></h2><p class="mut">正常情況由鏡頭自動觸發。相機失效、遮擋或辨識不穩時，可使用下方按鈕接管；系統仍會保留同一個產品編號與前後站交接。</p><div class="fallback-actions">${T.dualRole==="entry"?`<button id="dualManualStart" class="fallback-start">手動開始本站計時</button><div class="fallback-caption">按下後會建立本站 Session；鏡頭恢復後不會重複開工。</div>`:`<button id="dualManualFinish" class="fallback-end" disabled>手動完工＋AI 品檢</button><div class="fallback-caption">按下後以當下時間結束，仍會拍照並執行 AI 品檢；未取得模型時會標記需人工覆核。</div>`}</div></div>`:""}
   ${T.dualRole==="exit"?`<div class="card"><label>人工覆核（選填） <select id="dualReason"><option value="">依 AI 自動判定</option><option value="人工覆核-不良">人工判定不良／重工</option></select></label><div id="dualQC" style="margin-top:12px"></div></div>`:""}
-  <div class="card"><div class="row" style="justify-content:space-between"><b>模型設定與訓練</b><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/train?group=${encodeURIComponent(T.g)}&round=${encodeURIComponent(T.r)}&station=${encodeURIComponent(T.st)}&camera=${T.dualRole}">訓練這支鏡頭的模型</a></div><details id="vd"><summary>AI 模型與相機設定 <span id="vst" class="mut">載入中</span></summary><p class="mut">此角色可使用自己的模型網址。進站鏡頭需要「空桌」與「有產品」能分辨；出站鏡頭需要「完成 OK」及各種不良類別。模型設定依鏡頭角色分開儲存。</p><div class="row"><input id="vmu" placeholder="留空使用此工站訓練頁模型；也可貼 Teachable Machine 網址" style="flex:1;min-width:220px"><button id="vml">載入</button><button id="vmc" class="ghost">清除網址</button></div><div class="row" style="margin-top:8px"><label class="mut">不良判定門檻 <select id="vth">${[.6,.7,.8,.9].map(v=>`<option value="${v}" ${(S.vth||.7)==v?"selected":""}>${v*100}%</option>`).join("")}</select></label><label class="mut">完成穩定秒數 <select id="vend">${[1.5,3,5,8].map(v=>`<option value="${v}" ${(S.vend||1.5)==v?"selected":""}>${v} 秒</option>`).join("")}</select></label><input id="vau" type="checkbox" style="display:none"></div><p id="vsm" class="mut" style="margin:8px 0 0"></p></details></div>`;
+  <div class="card"><div class="row" style="justify-content:space-between"><b>模型設定與訓練</b><a class="btn ghost" style="padding:5px 10px;font-size:13px" href="#/train?group=${encodeURIComponent(T.g)}&round=${encodeURIComponent(T.r)}&station=${encodeURIComponent(T.st)}&camera=${T.dualRole}">訓練這支鏡頭的模型</a></div><details id="vd"><summary>AI 模型與相機設定 <span id="vst" class="mut">載入中</span></summary><p class="mut">此角色可使用自己的模型網址。只需要「空桌」與「非空桌」兩類。A、B 兩支手機可共用同一個模型（在訓練頁選「共用」只訓練一次）。</p><div class="row"><input id="vmu" placeholder="留空使用此工站訓練頁模型；也可貼 Teachable Machine 網址" style="flex:1;min-width:220px"><button id="vml">載入</button><button id="vmc" class="ghost">清除網址</button></div><div class="row" style="margin-top:8px"><label class="mut">不良判定門檻 <select id="vth">${[.6,.7,.8,.9].map(v=>`<option value="${v}" ${(S.vth||.7)==v?"selected":""}>${v*100}%</option>`).join("")}</select></label><label class="mut">完成穩定秒數 <select id="vend">${[1.5,3,5,8].map(v=>`<option value="${v}" ${(S.vend||1.5)==v?"selected":""}>${v} 秒</option>`).join("")}</select></label><input id="vau" type="checkbox" style="display:none"></div><p id="vsm" class="mut" style="margin:8px 0 0"></p></details></div>`;
   camBind(async()=>{await vCam(0);await vCam(1)});
   $("#dualCamStart").onclick=async()=>{
     await vCam(1);if(!V.s)return;
@@ -1275,12 +1275,12 @@ function vShow(a,pid,stt,zr=[]){const ng=stt.startsWith("REWORK:AI"),el=$("#vres
   $("#vfx").onclick=async()=>{const to=ng?"COMPLETED":"REWORK:人工覆核";try{await api(`event?group_id=eq.${encodeURIComponent(T.g)}&station_id=eq.${encodeURIComponent(T.st)}&product_id=eq.${encodeURIComponent(pid)}`,"PATCH",{status:to});toast("✓ 已更正為 "+(ng?"良品":"重工"));el.innerHTML="";refresh()}catch(e){toast("更正失敗："+e.message)}}}
 function vInit(q){const key=T.g+"-"+T.st+(T.dual?"-"+T.dualRole:""),inp=$("#vmu");if(q.vm)S.vm[key]=q.vm;save();inp.value=tmURL(S.vm[key]||"");
   $("#vth").value=S.vth;$("#vth").onchange=e=>{S.vth=+e.target.value;save()};$("#vend").value=S.vend||1.5;$("#vend").onchange=e=>{S.vend=+e.target.value;save()};$("#vau").checked=!!S.vau;$("#vau").onchange=e=>{S.vau=e.target.checked;save();T.vArm=0};
-  const def=()=>vLoad(modelBase(T.g,T.st,T.dual?T.dualRole:""),1);
+  const def=async()=>{let r=T.dual?T.dualRole:"";if(r){try{const x=await fetch(modelBase(T.g,T.st,r)+"model.json?t="+Date.now());if(!x.ok)r=""}catch{r=""}}return vLoad(modelBase(T.g,T.st,r),1)};
   $("#vml").onclick=()=>{S.vm[key]=inp.value.trim();save();S.vm[key]?vLoad(S.vm[key]):def()};$("#vmc").onclick=()=>{inp.value="";delete S.vm[key];save();vCam(0);def()};
   S.vm[key]?vLoad(S.vm[key]):def()}
 // ---- 訓練頁：選工站 → 開鏡頭 → 按住連拍 → 訓練 → 儲存 ----
-const TDEF=[{id:"empty",name:"空桌"},{id:"work",name:"組裝中"},{id:"ok",name:"完成OK"}];
-const THINT={bg:"工作台上沒有產品：空桌、只有手、工具、零件盒都要拍",work:"正在組裝、還沒做完的樣子（從剛放上來到快做完，各階段都拍）",ok:"這站做好、做對的成品（轉一轉、換位置多拍幾個角度）",ng:"做錯的樣子，真的做一個錯的來拍"};
+const TDEF=[{id:"empty",name:"空桌"},{id:"item",name:"非空桌"}];
+const THINT={bg:"工作台上沒有產品：空桌、只有手、工具、零件盒都要拍",work:"桌上有任何東西都算：半成品、成品、零件、手＋產品（各階段、各角度都拍）",ok:"這站做好、做對的成品（轉一轉、換位置多拍幾個角度）",ng:"做錯的樣子，真的做一個錯的來拍"};
 let TR={};
 const ZDEF=[{id:"ok",name:"正確"},{id:"ngwrong",name:"裝錯款式"},{id:"ngmiss",name:"沒裝"}];
 const ZHINT={ok:"框框裡「裝對」的樣子（正確的椅腳款式、方向），轉一轉、換位置多拍幾個角度",ng:"框框裡「做錯」的樣子：真的裝一支錯的（或不裝）來拍"};
@@ -1288,11 +1288,11 @@ async function trainView(q){const g=q.group||S.group,role=(q.camera==="entry"||q
   let st=q.station||S.tst;if(!sts.includes(st))st=sts[0];S.tst=st;save();const B=`${UP()}samples/${g}/${st}${role?`/${role}`:""}`;
   TR={g,st,role,B,P:B,z:null,zones:[],cls:[],up:0,gen:(TR.gen||0)+1,m:null};
   $("#app").innerHTML=`<div class="card"><h2>AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁與雙鏡頭使用</span></h2>
-  <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s=>`<option ${s===st?"selected":""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role?"selected":""}>共用／舊版</option><option value="entry" ${role==="entry"?"selected":""}>進站鏡頭</option><option value="exit" ${role==="exit"?"selected":""}>出站鏡頭</option></select></label><span id="tinfo" class="mut"></span></div>
+  <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s=>`<option ${s===st?"selected":""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role?"selected":""}>共用（A／B 都用，只訓練一次）</option><option value="entry" ${role==="entry"?"selected":""}>鏡頭 A（進站）</option><option value="exit" ${role==="exit"?"selected":""}>鏡頭 B（出站）</option></select></label><span id="tinfo" class="mut"></span></div>
   <details style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary><ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>每一類「按住連拍」，每類拍 50～100 張，邊拍邊稍微移動產品</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol></details></div>
   <div class="card"><div id="tzbar" class="row" style="margin-bottom:10px"></div><div class="tsw"><div class="tvw"><div class="tvbox"><video id="tv" playsinline muted></video><div id="tzl" class="tzl"></div><div id="tcnt" class="tcnt"></div></div>${camBar()}</div><div class="tside"><div id="tcolp"></div><div class="mut tholdh" style="margin-bottom:6px">按住不放＝連拍，放開＝停止</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
   <div id="tcls"><p class="mut">讀取照片中…</p></div>
-  <div class="card" id="tnewc"><div class="row"><input id="tnew" placeholder="新增不良類別，例如：漏裝、裝反" style="flex:1;min-width:180px"><button id="tadd" class="ghost">＋ 新增不良類別</button></div></div>
+  <div class="card" id="tnewc" style="display:none"><div class="row"><input id="tnew" placeholder="新增不良類別，例如：漏裝、裝反" style="flex:1;min-width:180px"><button id="tadd" class="ghost">＋ 新增不良類別</button></div></div>
   <div class="card" id="ttrc"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button></div><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
   $("#tst").onchange=e=>{location.hash=`#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(e.target.value)}${role?`&camera=${role}`:""}`};
   $("#tro").onchange=e=>{location.hash=`#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value?`&camera=${e.target.value}`:""}`};
@@ -1304,16 +1304,16 @@ async function trainView(q){const g=q.group||S.group,role=(q.camera==="entry"||q
 // 切換「整體／某個檢查區域」：每個區域有自己的照片、類別和模型
 async function tScope(zid){const z=TR.zones.find(x=>x.id===zid)||null,g=TR.gen;TR.z=z;TR.P=z?`${TR.B}/z_${z.id}`:TR.B;TR.m=null;TR.live=0;TR.cls=[];
   $("#tsave").disabled=1;$("#tprog").textContent="";$("#tlive").textContent="";tZones();$("#tcls").innerHTML='<p class="mut">讀取照片中…</p>';
-  const cj=await stJSON(TR.P+"/classes.json");if(g!==TR.gen||TR.z!==z)return;TR.cls=(cj&&cj.cls||(z?ZDEF:TDEF)).map(c=>({...c,files:[],local:[]}));
+  const cj=await stJSON(TR.P+"/classes.json");if(g!==TR.gen||TR.z!==z)return;let base=cj&&cj.cls||(z?ZDEF:TDEF);if(!z&&base.some(c=>c.id==="work")&&base.some(c=>c.id==="ok")&&base.every(c=>["empty","work","ok"].includes(c.id)))base=[{id:"empty",name:"空桌"},{id:"ok",name:"非空桌"}];TR.cls=base.map(c=>({...c,files:[],local:[]}));
   try{const all=await Promise.all(TR.cls.map(c=>stList(`${TR.P}/${c.id}`)));TR.cls.forEach((c,i)=>c.files=all[i].map(x=>`${TR.P}/${c.id}/${x.name}`))}catch(e){$("#tinfo").textContent=""+e.message}
   if(g===TR.gen&&TR.z===z)tDraw()}
 const tSaveZones=()=>stPut(TR.B+"/zones.json",JSON.stringify({zones:TR.zones}),"application/json").catch(e=>toast("區域儲存失敗："+e.message));
 function tZones(){const bar=$("#tzbar"),ov=$("#tzl");if(!bar)return;const z=TR.z;
-  bar.innerHTML=`<span class="mut">檢查範圍：</span><button class="${z?"ghost":""}" data-zs="">整張（完成／空桌）</button>${TR.zones.map(x=>`<button class="${z&&z.id===x.id?"":"ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}<button class="ghost" id="tzadd">＋ 新增檢查區域</button>${z?`<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode==="color"?"":"ghost"}" data-zm="color">顏色比對</button><button class="${z.mode==="color"?"ghost":""}" data-zm="ai">AI 照片</button>`:""}
-  <div class="mut" style="width:100%;font-size:13px">${z?`${z.mode==="color"?`「${esc(z.name)}」用<b>顏色比對</b>：把裝對的椅腳放好，按「記住正確顏色」。完工時這個<b style="color:var(--warn)">黃色框</b>的顏色不對（例如應該紅、看到綠）就記重工。適合檢查顏色順序。`:`目前在拍「${esc(z.name)}」：只會拍下鏡頭上<b style="color:var(--warn)">黃色框</b>裡的畫面並放大，用來分辨椅腳款式、螺絲有沒有鎖上等細節。`}`:"想檢查椅腳這種小地方？按「＋ 新增檢查區域」，在鏡頭畫面上框出椅腳的位置，再替這個區域另外拍「正確／裝錯」的照片。"}</div>`;
+  bar.innerHTML=`<span class="mut">檢查範圍：</span><button class="${z?"ghost":""}" data-zs="">整張（空桌／非空桌）</button>${TR.zones.map(x=>`<button class="${z&&z.id===x.id?"":"ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}${z?`<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode==="color"?"":"ghost"}" data-zm="color">顏色比對</button><button class="${z.mode==="color"?"ghost":""}" data-zm="ai">AI 照片</button>`:""}
+  <div class="mut" style="width:100%;font-size:13px">${z?`${z.mode==="color"?`「${esc(z.name)}」用<b>顏色比對</b>：把裝對的椅腳放好，按「記住正確顏色」。完工時這個<b style="color:var(--warn)">黃色框</b>的顏色不對（例如應該紅、看到綠）就記重工。適合檢查顏色順序。`:`目前在拍「${esc(z.name)}」：只會拍下鏡頭上<b style="color:var(--warn)">黃色框</b>裡的畫面並放大，用來分辨椅腳款式、螺絲有沒有鎖上等細節。`}`:"只需要拍兩類：「空桌」（桌上什麼都沒有）和「非空桌」（桌上有任何東西）。拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
   ov.innerHTML=TR.zones.map(x=>`<div class="zr${z&&z.id===x.id?" on":""}" style="left:${x.x*100}%;top:${x.y*100}%;width:${x.w*100}%;height:${x.h*100}%"><span>${esc(x.name)}</span></div>`).join("");
   bar.querySelectorAll("[data-zs]").forEach(b=>b.onclick=()=>tScope(b.dataset.zs||null));
-  $("#tzadd").onclick=()=>{const n=(prompt("這個檢查區域叫什麼？（例如：左前椅腳）")||"").trim();if(!n)return;tDrawZone(n.slice(0,10))};
+  
   $("#app").classList.toggle("zc",!!(z&&z.mode==="color"));tColor();
   bar.querySelectorAll("[data-zm]").forEach(b=>b.onclick=async()=>{z.mode=b.dataset.zm;await tSaveZones();tZones()});
   if(z){$("#tzre").onclick=()=>tDrawZone(z.name,z);$("#tzdel").onclick=async()=>{if(!confirm(`刪除檢查區域「${z.name}」和它的照片、模型？`))return;
@@ -1373,7 +1373,7 @@ async function tTrain(){const use=TR.cls.filter(c=>c.files.length+c.local.length
       for(let j=0;j<us.length;j+=8){await Promise.all(us.slice(j,j+8).map(async u=>{try{await m.addExample(i,await tImg(u))}catch{bad++}d++}));pg.textContent=`讀取照片 ${d}/${tot}${bad?`（${bad} 張失敗略過）`:""}`}}
     pg.textContent="訓練中…";let last={};await m.train({denseUnits:100,epochs:50,learningRate:.001,batchSize:16},{onEpochEnd:(e,l)=>{last=l;pg.textContent=`訓練中… ${e+1}/50　準確率 ${Math.round((l.acc??l.accuracy??0)*100)}%`}});
     const va=last.val_acc??last.val_accuracy;TR.m=m;TR.labels=use.map(c=>c.name);
-    pg.innerHTML=`✓ 訓練完成，驗證準確率 <b>${va==null?"--":Math.round(va*100)+"%"}</b>。${TR.z?`請在黃色框裡換裝對的、裝錯的椅腳試試看`:"請在鏡頭前擺擺看（空桌、組裝中、完成、做錯的）"}，確認準了再按「儲存模型」。`;
+    pg.innerHTML=`✓ 訓練完成，驗證準確率 <b>${va==null?"--":Math.round(va*100)+"%"}</b>。${TR.z?`請在黃色框裡換裝對的、裝錯的椅腳試試看`:"請在鏡頭前擺擺看（空桌、放上任何東西）"}，確認準了再按「儲存模型」。`;
     $("#tsave").disabled=0;TR.live=1;tLive(TR.gen)}catch(e){pg.textContent="訓練失敗："+(e.message||e)}btn.disabled=0}
 async function tLive(g){while(TR.live&&TR.m&&TR.gen===g&&$("#tlive")){try{const v=$("#tv");if(v.readyState>=2){const p=await TR.m.predict(vZone(v,TR.z)),t=p.reduce((a,b)=>b.probability>a.probability?b:a),a={c:t.className,p:t.probability,k:vKind(t.className)};
   $("#tlive").className="vl "+(a.k==="work"?"":a.k);$("#tlive").innerHTML="試看看："+vTxt(a)}}catch{}await new Promise(r=>setTimeout(r,300))}}
