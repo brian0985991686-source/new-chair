@@ -2824,7 +2824,7 @@ const ro=new ResizeObserver(()=>last&&drawAt(last.T*tl.value/1000));ro.observe($
 function startAnim(){layout();tl.value=0;if(rm){tl.value=1000;drawAt(last.T);setPlay(false)}else{drawAt(0);setPlay(true)}}
 
 // ---------- 匯入實測檔案 ----------
-let impRows=[],impFiles=[];
+let impRows=[],impFiles=[],impHashes=[];
 const impDrop=$("#impDrop"),impFile=$("#impFile");
 impDrop.onclick=()=>impFile.click();
 impDrop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();impFile.click()}};
@@ -2849,15 +2849,25 @@ function impParse(text){
   return rows.slice(1).map(r=>({g:iG>=0?r[iG]:"",round:iR>=0?r[iR]:"",st:String(r[iS]||"").trim().toUpperCase(),d:+r[iD],
     start:iSt>=0?Date.parse(r[iSt]):NaN,finish:iF>=0?Date.parse(r[iF]):NaN})).filter(x=>x.st&&x.d>0);
 }
+function impFingerprint(text){
+  const t=text.replace(/^\ufeff/,"").replace(/\r\n?/g,"\n").trim();
+  let h1=0x811c9dc5,h2=5381;
+  for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);
+    h1=Math.imul(h1^c,0x01000193);h2=(Math.imul(h2,33)^c)|0}
+  return t.length+":"+(h1>>>0).toString(16)+":"+(h2>>>0).toString(16);
+}
 async function impRead(files){
   const list=[...files].filter(f=>/\.csv$/i.test(f.name)||f.type.includes("csv"));
   if(!list.length)return toast("請選擇 CSV 檔案");
-  let added=0;const bad=[];
+  let added=0;const bad=[],dup=[];
   for(const f of list){
-    const parsed=impParse(await f.text());
+    const text=await f.text(),fp=impFingerprint(text);
+    if(impHashes.includes(fp)){dup.push(f.name);continue}
+    const parsed=impParse(text);
     if(!parsed||!parsed.length){bad.push(f.name);continue}
-    impRows.push(...parsed);impFiles.push(f.name);added+=parsed.length;
+    impRows.push(...parsed);impFiles.push(f.name);impHashes.push(fp);added+=parsed.length;
   }
+  if(dup.length)toast("⚠ 重複檔案已擋下："+dup.join("、")+"（內容跟已匯入的完全一樣，重複匯入會讓筆數灌水、區間假裝變窄）");
   if(bad.length)toast("讀不懂的檔案："+bad.join("、")+"（需要 station_id 與 duration_sec 欄位）");
   if(added)toast(`✓ 已匯入 ${added} 筆`);
   impRender();
@@ -2912,7 +2922,7 @@ function impRender(){
     impRender()});
   document.querySelectorAll("#impRound button").forEach(b=>b.onclick=()=>{$("#impRound").dataset.v=b.dataset.r;impRender()});
   $("#impExcl").onchange=impRender;
-  $("#impClear").onclick=()=>{impRows=[];impFiles=[];impRender();toast("已清除匯入資料")};
+  $("#impClear").onclick=()=>{impRows=[];impFiles=[];impHashes=[];impRender();toast("已清除匯入資料")};
   $("#impApply").onclick=()=>impApply(g,round,out,rows,span);
   pdFillFromImport();
 }
