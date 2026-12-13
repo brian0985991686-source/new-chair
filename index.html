@@ -2451,6 +2451,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
     <label class="mut">標準差（秒） <input id="pdSd" type="number" min="0" step="0.1" placeholder="自動"></label>
     <label class="mut">產生筆數 <select id="pdN"><option>100</option><option>500</option><option selected>1000</option><option>5000</option></select></label>
     <button id="pdGen">產生預測資料</button>
+    <button id="pdAll" class="ghost">全部工站一次配適套用</button>
     <button id="pdApplyLo" class="ghost" disabled>套用低情境</button>
     <button id="pdApply" class="ghost" disabled>套用到本站 CT／CV（中情境）</button>
     <button id="pdApplyHi" class="ghost" disabled>套用高情境</button>
@@ -2946,14 +2947,14 @@ function impApply(g,round,out,rows,span){
   const v=document.querySelector("#verdict");if(v)v.scrollIntoView({behavior:"smooth",block:"center"});
 }
 
-function pdImportValues(){
+function pdImportValues(stIdx){
   if(!impRows.length)return{d:[],st:"",g:"",round:""};
   const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
   const selG=impSelGroups(groups);
   const g=impGroupLabel(groups,selG);
   const round=$("#impRound")?$("#impRound").dataset.v:"";
   const excl=$("#impExcl")?$("#impExcl").checked:true;
-  const st=stIdOf(M.stations[+$("#pdSt").value])||"ST01";
+  const st=stIdOf(M.stations[stIdx==null?+$("#pdSt").value:stIdx])||"ST01";
   const d=impRows.filter(r=>(!groups.length||selG.includes(r.g))&&(!round||impRoundSuffix(r.round)===round)&&r.st===st&&(!excl||r.d>=5)).map(r=>r.d).sort((a,b)=>a-b);
   return{d,st,g,round};
 }
@@ -3129,6 +3130,36 @@ function pdApplyScenario(which){
 $("#pdApply").onclick=()=>pdApplyScenario("mid");
 $("#pdApplyLo").onclick=()=>pdApplyScenario("lo");
 $("#pdApplyHi").onclick=()=>pdApplyScenario("hi");
+$("#pdAll").onclick=()=>{
+  const mode=$("#pdMode").value;
+  if(mode==="four")return toast("四筆手填沒辦法一次配適全部工站，請先切到「自動配適」或「經驗重抽」");
+  if(!impRows.length)return toast("先在最上面匯入 CSV，才能全部工站一次配適");
+  const r=mkRng(M.seed||1),rows=[];let applied=0;
+  M.stations.forEach((s,i)=>{
+    const iv=pdImportValues(i),src=iv.d;
+    if(src.length<8){rows.push(`<tr><td><b>${esc(s.name)}</b><td>${src.length}<td colspan="5">筆數不足 8 筆，未套用（保留原 CT ${s.ct}、CV ${s.cv}）</tr>`);return}
+    let fitName,data;
+    if(mode==="auto"){const fit=pdFitAll(src)[0];fitName=fit.name;
+      data=Array.from({length:1000},()=>fit.sample(r));
+      var ks=fit.ks;
+    }else{fitName="經驗重抽";ks=null;
+      data=Array.from({length:1000},()=>src[Math.floor(r()*src.length)])}
+    const gm=data.reduce((a,b)=>a+b,0)/1000;
+    const gsd=Math.sqrt(data.reduce((a,x)=>a+(x-gm)*(x-gm),0)/999);
+    const ci=pdBootMeanCI(src,r,1000);
+    const sm=src.reduce((a,b)=>a+b,0)/src.length;
+    s.ct=+gm.toFixed(1);s.cv=+(gsd/gm).toFixed(2);s.n=src.length;applied++;
+    rows.push(`<tr><td><b>${esc(s.name)}</b><td>${src.length}<td>${fitName}<td>${f1(sm,1)}<td>${f1(ci[0],1)}–${f1(ci[1],1)}<td>${f1(s.cv,2)}<td>${ks==null?"—":f1(ks,3)}</tr>`);
+  });
+  pdData=null;
+  $("#pdApply").disabled=true;$("#pdApplyLo").disabled=true;$("#pdApplyHi").disabled=true;$("#pdCsv").disabled=true;
+  render();
+  $("#pdOut").innerHTML=`<p class="mut">已用目前勾選的組別／場次，逐站${mode==="auto"?"自動配適選線":"經驗重抽"}並套用中情境（CT＝產生平均、CV 照配適結果），共套用 ${applied} 站，模擬已重跑。低／高情境要逐站切換工站、按產生後再套。</p>
+   <div class="tw"><table><tr><th>工站<th>實測筆數<th>選用方式<th>實測平均（秒）<th>平均不確定區間<th>CV（穩不穩）<th>KS（像不像）</tr>${rows.join("")}</table></div>
+   <p class="mut">看表就看三件事：筆數夠不夠、區間寬不寬、CV 大不大。KS 超過 0.2 的站形狀不太像，考慮改經驗重抽或多量幾筆。</p>`;
+  toast(`✓ 全部工站配適完成，已套用 ${applied} 站`);
+  $("#pdOut").scrollIntoView({behavior:"smooth",block:"nearest"});
+};
 $("#pdCsv").onclick=()=>{if(!pdData)return;
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob(["\ufeff秒數\n"+pdData.data.map(x=>x.toFixed(2)).join("\n")],{type:"text/csv"}));
