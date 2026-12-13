@@ -2870,32 +2870,46 @@ function impStats(rows,excl){
     return{st,n,m,sd,cv:m?sd/m:0,min:Math.min(...d),max:Math.max(...d)}});
   return{out,dropped};
 }
+function impRoundSuffix(r){const p=String(r||"").split("-");return p.length>1?p[p.length-1]:String(r||"")}
+function impSelGroups(groups){
+  const boxes=[...document.querySelectorAll(".impGchk")];
+  if(!boxes.length)return groups.slice();
+  const checked=boxes.filter(b=>b.checked).map(b=>b.value);
+  const sel=groups.filter(g=>checked.includes(g));
+  return sel.length?sel:groups.slice();
+}
+function impGroupLabel(groups,sel){
+  if(!groups.length)return"";
+  return sel.length===groups.length&&groups.length>1?`全部 ${sel.length} 組`:sel.join("＋");
+}
 function impRender(){
   const el=$("#impOut");if(!impRows.length){el.innerHTML="";pdSrcUpdate();return}
   const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
-  const g0=$("#impG")?$("#impG").value:"";
-  const g=groups.includes(g0)?g0:(groups[0]||"");
-  const rounds=[...new Set(impRows.filter(r=>!g||r.g===g).map(r=>r.round).filter(Boolean))].sort();
+  const selG=impSelGroups(groups);
+  const g=impGroupLabel(groups,selG);
+  const rounds=[...new Set(impRows.filter(r=>!groups.length||selG.includes(r.g)).map(r=>impRoundSuffix(r.round)).filter(Boolean))].sort();
   const r0=$("#impRound")?$("#impRound").dataset.v:"";
   const round=rounds.includes(r0)?r0:"";
   const excl=$("#impExcl")?$("#impExcl").checked:true;
-  const rows=impRows.filter(r=>(!g||r.g===g)&&(!round||r.round===round));
+  const rows=impRows.filter(r=>(!groups.length||selG.includes(r.g))&&(!round||impRoundSuffix(r.round)===round));
   const{out,dropped}=impStats(rows,excl);
-  const span=rows.length&&isFinite(rows[0].start)?(Math.max(...rows.map(r=>r.finish))-Math.min(...rows.map(r=>r.start)))/1000:NaN;
+  const span=selG.length===1&&round&&rows.length&&isFinite(rows[0].start)?(Math.max(...rows.map(r=>r.finish))-Math.min(...rows.map(r=>r.start)))/1000:NaN;
   el.innerHTML=`
    <div class="row" style="margin-top:16px">
-     ${groups.length>1?`<label class="mut">組別 <select id="impG">${groups.map(x=>`<option ${x===g?"selected":""}>${esc(x)}</option>`).join("")}</select></label>`:`<span class="mut">組別 <b style="color:var(--ink)">${esc(g||"—")}</b></span>`}
+     ${groups.length?`<span class="mut">組別（勾選要一起算的，可多選）</span>${groups.map(x=>`<label class="mut" style="display:inline-flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" class="impGchk" value="${esc(x)}" ${selG.includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}`:`<span class="mut">組別 <b style="color:var(--ink)">—</b></span>`}
      <span class="seg" id="impRound" data-v="${esc(round)}" role="group" aria-label="場次"><button data-r="" class="${round===""?"on":""}">全部場次</button>${rounds.map(x=>`<button data-r="${esc(x)}" class="${round===x?"on":""}">${esc(x)}</button>`).join("")}</span>
      <label class="mut" style="display:inline-flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="impExcl" ${excl?"checked":""}> 排除異常值（&lt;5 秒）</label>
    </div>
-   <p class="mut">${esc(impFiles.join("、"))}・共 ${impRows.length} 筆，目前選取 ${rows.length} 筆${dropped?`，已排除 ${dropped} 筆異常`:""}${round&&isFinite(span)?`・實際總時間 ${mmss(span)}`:""}</p>
+   <p class="mut">${esc(impFiles.join("、"))}・共 ${impRows.length} 筆，目前選取 ${esc(g||"全部")} ${rows.length} 筆${dropped?`，已排除 ${dropped} 筆異常`:""}${round&&isFinite(span)?`・實際總時間 ${mmss(span)}`:""}</p>
    <div class="tw"><table><tr><th>工站<th>筆數<th>平均（秒）<th>標準差<th>CV<th>最快<th>最慢</tr>
    ${out.map(x=>`<tr><td><b>${esc(x.st)}</b><td>${x.n}<td>${f1(x.m,1)}<td>${f1(x.sd,1)}<td>${f1(x.cv,2)}<td>${f1(x.min,0)}<td>${f1(x.max,0)}</tr>`).join("")}</table></div>
    <div class="row" style="margin-top:16px">
      <button id="impApply">套用到模擬並執行</button>
      <button id="impClear" class="ghost">清除匯入</button>
    </div>`;
-  if($("#impG"))$("#impG").onchange=impRender;
+  document.querySelectorAll(".impGchk").forEach(c=>c.onchange=()=>{
+    if(!document.querySelectorAll(".impGchk:checked").length){c.checked=true;return toast("至少要勾選一組")}
+    impRender()});
   document.querySelectorAll("#impRound button").forEach(b=>b.onclick=()=>{$("#impRound").dataset.v=b.dataset.r;impRender()});
   $("#impExcl").onchange=impRender;
   $("#impClear").onclick=()=>{impRows=[];impFiles=[];impRender();toast("已清除匯入資料")};
@@ -2925,11 +2939,12 @@ function impApply(g,round,out,rows,span){
 function pdImportValues(){
   if(!impRows.length)return{d:[],st:"",g:"",round:""};
   const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
-  const g=$("#impG")?$("#impG").value:(groups[0]||"");
+  const selG=impSelGroups(groups);
+  const g=impGroupLabel(groups,selG);
   const round=$("#impRound")?$("#impRound").dataset.v:"";
   const excl=$("#impExcl")?$("#impExcl").checked:true;
   const st=stIdOf(M.stations[+$("#pdSt").value])||"ST01";
-  const d=impRows.filter(r=>(!g||r.g===g)&&(!round||r.round===round)&&r.st===st&&(!excl||r.d>=5)).map(r=>r.d).sort((a,b)=>a-b);
+  const d=impRows.filter(r=>(!groups.length||selG.includes(r.g))&&(!round||impRoundSuffix(r.round)===round)&&r.st===st&&(!excl||r.d>=5)).map(r=>r.d).sort((a,b)=>a-b);
   return{d,st,g,round};
 }
 function pdFillFromImport(){
