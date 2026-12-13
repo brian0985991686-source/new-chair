@@ -2429,9 +2429,10 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
 </div>
 
 <div class="card">
-  <h2>預測：四筆實測 → 產生大量資料</h2>
-  <p class="mut" style="margin-top:0">手邊只有四筆實測工時也能預測：選工站、填四筆秒數，選一條分配曲線和標準差，系統就產生大量模擬資料，算出平均、標準差和百分位，再套回工站跑模擬。標準差留空就用四筆實測的樣本標準差。在最上面匯入 CSV 後，這四格會自動幫你填好。</p>
+  <h2>預測：實測配適曲線 → 產生大量資料</h2>
+  <p class="mut" style="margin-top:0">匯入 CSV 後，系統用該站<b>全部實測</b>自動配適 Gamma／Lognormal／Weibull 三條曲線，挑最像的那條產生資料，並給平均的不確定區間（低／中／高三種情境可分別套用）。沒有匯入時可用四筆手填，但四筆的不確定性很大，畫面會把區間講清楚——產生筆數再多，也不會變出新資訊。</p>
   <div class="row">
+    <label class="mut">方式 <select id="pdMode"><option value="auto">自動配適（用全部實測）</option><option value="emp">經驗重抽（用全部實測）</option><option value="four">四筆手填</option></select></label>
     <label class="mut">工站 <select id="pdSt"></select></label>
     <label class="mut">實測1 <input id="pd1" type="number" min="0" step="0.1"></label>
     <label class="mut">實測2 <input id="pd2" type="number" min="0" step="0.1"></label>
@@ -2440,7 +2441,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
     <span class="mut">秒</span>
   </div>
   <div class="row" style="margin-top:8px">
-    <label class="mut">曲線預設 <select id="pdDist">
+    <label class="mut">曲線預設（四筆模式用） <select id="pdDist">
       <option value="gamma">Gamma 分配（模擬引擎預設）</option>
       <option value="normal">常態分配</option>
       <option value="tri">三角分配</option>
@@ -2450,10 +2451,13 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 16px 28px}
     <label class="mut">標準差（秒） <input id="pdSd" type="number" min="0" step="0.1" placeholder="自動"></label>
     <label class="mut">產生筆數 <select id="pdN"><option>100</option><option>500</option><option selected>1000</option><option>5000</option></select></label>
     <button id="pdGen">產生預測資料</button>
-    <button id="pdApply" class="ghost" disabled>套用到本站 CT／CV</button>
+    <button id="pdApplyLo" class="ghost" disabled>套用低情境</button>
+    <button id="pdApply" class="ghost" disabled>套用到本站 CT／CV（中情境）</button>
+    <button id="pdApplyHi" class="ghost" disabled>套用高情境</button>
     <button id="pdCsv" class="ghost" disabled>下載 CSV</button>
   </div>
-  <div id="pdOut" style="margin-top:10px"><p class="mut">填好四筆，按「產生預測資料」。</p></div>
+  <p class="mut" id="pdSrc" style="margin:8px 0 0"></p>
+  <div id="pdOut" style="margin-top:10px"><p class="mut">匯入 CSV 後按「產生預測資料」，或切到四筆手填。</p></div>
 </div>
 
 <div class="card">
@@ -2867,7 +2871,7 @@ function impStats(rows,excl){
   return{out,dropped};
 }
 function impRender(){
-  const el=$("#impOut");if(!impRows.length){el.innerHTML="";return}
+  const el=$("#impOut");if(!impRows.length){el.innerHTML="";pdSrcUpdate();return}
   const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
   const g0=$("#impG")?$("#impG").value:"";
   const g=groups.includes(g0)?g0:(groups[0]||"");
@@ -2918,17 +2922,27 @@ function impApply(g,round,out,rows,span){
   const v=document.querySelector("#verdict");if(v)v.scrollIntoView({behavior:"smooth",block:"center"});
 }
 
-function pdFillFromImport(){
-  if(!impRows.length)return;
+function pdImportValues(){
+  if(!impRows.length)return{d:[],st:"",g:"",round:""};
   const groups=[...new Set(impRows.map(r=>r.g).filter(Boolean))];
   const g=$("#impG")?$("#impG").value:(groups[0]||"");
   const round=$("#impRound")?$("#impRound").dataset.v:"";
   const excl=$("#impExcl")?$("#impExcl").checked:true;
   const st=stIdOf(M.stations[+$("#pdSt").value])||"ST01";
   const d=impRows.filter(r=>(!g||r.g===g)&&(!round||r.round===round)&&r.st===st&&(!excl||r.d>=5)).map(r=>r.d).sort((a,b)=>a-b);
+  return{d,st,g,round};
+}
+function pdFillFromImport(){
+  const{d}=pdImportValues();
   if(d.length<2)return;
   const pick=[.125,.375,.625,.875].map(p=>d[Math.min(d.length-1,Math.floor(d.length*p))]);
   pick.forEach((v,i)=>{const e=$("#pd"+(i+1));e.value=+v.toFixed(1);e.style.outline=""});
+}
+function pdSrcUpdate(){
+  const el=$("#pdSrc");if(!el)return;
+  const{d,st,g,round}=pdImportValues();
+  el.textContent=d.length?`目前選取 ${g||""}${round?" "+round:" 全部場次"}・${st} 有 ${d.length} 筆實測可用（平均 ${f1(d.reduce((a,b)=>a+b,0)/d.length,1)} 秒）。自動配適／經驗重抽會用這 ${d.length} 筆，不再只挑四筆。`
+    :"尚未匯入 CSV：自動配適與經驗重抽需要先在最上面匯入實測檔案；或切到「四筆手填」。";
 }
 
 // ---------- 預測：四筆實測產生大量資料 ----------
@@ -2936,8 +2950,8 @@ let pdData=null;
 function pdSyncSt(){const el=$("#pdSt");if(!el)return;const cur=+el.value||0;
   el.innerHTML=M.stations.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join("");
   el.value=cur<M.stations.length?cur:0;
-  [1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+M.stations[+el.value].ct})}
-$("#pdSt").onchange=()=>{const s=M.stations[+$("#pdSt").value];if(s)[1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+s.ct});pdFillFromImport()};
+  [1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+M.stations[+el.value].ct});pdSrcUpdate()}
+$("#pdSt").onchange=()=>{const s=M.stations[+$("#pdSt").value];if(s)[1,2,3,4].forEach(i=>{$("#pd"+i).placeholder="約 "+s.ct});pdFillFromImport();pdSrcUpdate()};
 function pdSample(r,dist,m,sd){
   if(dist==="exp")return -Math.log(1-r())*m;
   if(!(sd>0))return m;
@@ -2946,43 +2960,150 @@ function pdSample(r,dist,m,sd){
   if(dist==="unif")return Math.max(.1,m+(r()*2-1)*Math.sqrt(3)*sd);
   return sampleT(r,m,sd/m);
 }
+// pd-fit-start
+function pdLgamma(x){const c=[0.9999999999998099,676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];
+  if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-pdLgamma(1-x);
+  x-=1;let a=c[0];const t=x+7.5;for(let i=1;i<9;i++)a+=c[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a)}
+function pdDigamma(x){let r=0;while(x<8){r-=1/x;x++}const inv=1/x,inv2=inv*inv;
+  return r+Math.log(x)-0.5*inv-inv2*(1/12-inv2*(1/120-inv2/252))}
+function pdTrigamma(x){let r=0;while(x<8){r+=1/(x*x);x++}const inv=1/x,inv2=inv*inv;
+  return r+inv+0.5*inv2+inv*inv2*(1/6-inv2*(1/30-inv2/42))}
+function pdErf(x){const t=1/(1+0.3275911*Math.abs(x));
+  const y=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
+  return x<0?-y:y}
+function pdGammaCdf(x,k,th){if(x<=0)return 0;const z=x/th;
+  if(z<k+1){let term=1/k,sum=term;for(let n=1;n<300;n++){term*=z/(k+n);sum+=term;if(term<sum*1e-12)break}
+    return Math.min(1,sum*Math.exp(-z+k*Math.log(z)-pdLgamma(k)))}
+  let b=z+1-k,c=1e300,d=1/b,h=d;
+  for(let i=1;i<300;i++){const an=-i*(i-k);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;
+    c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-12)break}
+  return Math.max(0,1-Math.exp(-z+k*Math.log(z)-pdLgamma(k))*h)}
+function pdFitAll(d){
+  const n=d.length,m=d.reduce((a,b)=>a+b,0)/n,lm=d.reduce((a,x)=>a+Math.log(x),0)/n,out=[];
+  // Gamma (MLE)
+  const s0=Math.log(m)-lm;
+  if(s0>1e-9){let k=(3-s0+Math.sqrt((s0-3)*(s0-3)+24*s0))/(12*s0);
+    for(let i=0;i<60;i++){const f=Math.log(k)-pdDigamma(k)-s0,fp=1/k-pdTrigamma(k);
+      const nk=k-f/fp;if(!(nk>0))break;if(Math.abs(nk-k)<1e-10){k=nk;break}k=nk}
+    const th=m/k,ll=(k-1)*d.reduce((a,x)=>a+Math.log(x),0)-d.reduce((a,x)=>a+x,0)/th-n*k*Math.log(th)-n*pdLgamma(k);
+    out.push({id:"gamma",name:"Gamma",par:`形狀 k=${f1(k,2)}、尺度 θ=${f1(th,2)}`,ll,
+      pdf:x=>Math.exp((k-1)*Math.log(x)-x/th-k*Math.log(th)-pdLgamma(k)),
+      cdf:x=>pdGammaCdf(x,k,th),sample:r=>sampleT(r,m,1/Math.sqrt(k))})}
+  // Lognormal (MLE)
+  const sg=Math.sqrt(d.reduce((a,x)=>a+(Math.log(x)-lm)*(Math.log(x)-lm),0)/n);
+  if(sg>1e-9){const ll=-d.reduce((a,x)=>a+Math.log(x),0)-n*Math.log(sg*Math.sqrt(2*Math.PI))
+      -d.reduce((a,x)=>a+(Math.log(x)-lm)*(Math.log(x)-lm),0)/(2*sg*sg);
+    out.push({id:"logn",name:"Lognormal",par:`μ=${f1(lm,3)}、σ=${f1(sg,3)}`,ll,
+      pdf:x=>Math.exp(-(Math.log(x)-lm)*(Math.log(x)-lm)/(2*sg*sg))/(x*sg*Math.sqrt(2*Math.PI)),
+      cdf:x=>0.5*(1+pdErf((Math.log(x)-lm)/(sg*Math.SQRT2))),
+      sample:r=>Math.exp(lm+sg*gauss(r))})}
+  // Weibull (MLE)
+  let kw=1.5;
+  for(let i=0;i<80;i++){let sk=0,skl=0,skll=0;
+    d.forEach(x=>{const xk=Math.pow(x,kw),lx=Math.log(x);sk+=xk;skl+=xk*lx;skll+=xk*lx*lx});
+    const f=1/kw+lm-skl/sk,fp=-1/(kw*kw)-(skll*sk-skl*skl)/(sk*sk);
+    const nk=kw-f/fp;if(!(nk>0.05&&nk<100))break;if(Math.abs(nk-kw)<1e-10){kw=nk;break}kw=nk}
+  const lam=Math.pow(d.reduce((a,x)=>a+Math.pow(x,kw),0)/n,1/kw);
+  const llw=n*Math.log(kw)-n*kw*Math.log(lam)+(kw-1)*d.reduce((a,x)=>a+Math.log(x),0)
+    -d.reduce((a,x)=>a+Math.pow(x/lam,kw),0);
+  out.push({id:"weib",name:"Weibull",par:`形狀 k=${f1(kw,2)}、尺度 λ=${f1(lam,1)}`,ll:llw,
+    pdf:x=>(kw/lam)*Math.pow(x/lam,kw-1)*Math.exp(-Math.pow(x/lam,kw)),
+    cdf:x=>1-Math.exp(-Math.pow(x/lam,kw)),
+    sample:r=>lam*Math.pow(-Math.log(1-r()),1/kw)});
+  out.forEach(f=>{f.aic=4-2*f.ll;
+    f.ks=Math.max(...d.map((x,i)=>Math.max(Math.abs((i+1)/n-f.cdf(x)),Math.abs(f.cdf(x)-i/n))))});
+  out.sort((a,b)=>a.aic-b.aic);
+  return out;
+}
+function pdBootMeanCI(d,r,B){
+  const n=d.length,means=[];
+  for(let b=0;b<B;b++){let s=0;for(let i=0;i<n;i++)s+=d[Math.floor(r()*n)];means.push(s/n)}
+  means.sort((a,b)=>a-b);
+  return[means[Math.floor(.025*B)],means[Math.min(B-1,Math.floor(.975*B))]];
+}
+// pd-fit-end
 $("#pdGen").onclick=()=>{
-  const els=[1,2,3,4].map(i=>$("#pd"+i));
-  const xs=els.map(e=>+e.value).filter(x=>x>0);
-  if(xs.length<2){
-    els.forEach(e=>e.style.outline=+e.value>0?"":"2px solid var(--bad)");
-    $("#pdOut").innerHTML=`<div class="banner warn">先填實測秒數再按產生：四格都填最好，至少兩格。灰色的「約 XX」只是提示，不是已經填好的數字。${impRows.length?"":"也可以先在最上面匯入 CSV，系統會自動幫你填這四格。"}</div>`;
-    const first=els.find(e=>!(+e.value>0));if(first)first.focus();
-    return;
+  const mode=$("#pdMode").value,n=+$("#pdN").value,r=mkRng(M.seed||1);
+  const stIdx=+$("#pdSt").value;
+  let src=[],data=[],fit=null,fits=null,ci=null,srcLabel="",warn="";
+  if(mode==="four"){
+    const els=[1,2,3,4].map(i=>$("#pd"+i));
+    const xs=els.map(e=>+e.value).filter(x=>x>0);
+    if(xs.length<2){
+      els.forEach(e=>e.style.outline=+e.value>0?"":"2px solid var(--bad)");
+      $("#pdOut").innerHTML=`<div class="banner warn">先填實測秒數再按產生：四格都填最好，至少兩格。灰色的「約 XX」只是提示，不是已經填好的數字。${impRows.length?"":"也可以先在最上面匯入 CSV，改用自動配適。"}</div>`;
+      const first=els.find(e=>!(+e.value>0));if(first)first.focus();
+      return;
+    }
+    els.forEach(e=>e.style.outline="");
+    src=xs;
+    const m=xs.reduce((a,b)=>a+b,0)/xs.length;
+    const sdAuto=Math.sqrt(xs.reduce((a,x)=>a+(x-m)*(x-m),0)/(xs.length-1));
+    const sdIn=+$("#pdSd").value,sd=sdIn>0?sdIn:sdAuto,dist=$("#pdDist").value;
+    data=Array.from({length:n},()=>pdSample(r,dist,m,sd)).sort((a,b)=>a-b);
+    const tcrit={1:12.71,2:4.303,3:3.182}[xs.length-1]||2.776;
+    const mg=tcrit*sdAuto/Math.sqrt(xs.length);
+    ci=[Math.max(0.1,m-mg),m+mg];
+    srcLabel=`四筆手填（實際填 ${xs.length} 筆）・${{gamma:"Gamma",normal:"常態",tri:"三角",unif:"均勻",exp:"指數"}[dist]}分配${sdIn>0?`・手動標準差 ${f1(sd,1)} 秒`:""}`;
+    warn=`<div class="banner warn">只有 ${xs.length} 筆實測：平均 ${f1(m,1)} 秒的 95% 不確定區間是 <b>${f1(ci[0],1)}–${f1(ci[1],1)} 秒</b>，寬成這樣。產生 ${n} 筆不會增加資訊，P5／P95 是曲線假設編出來的尾巴。建議匯入 CSV 用全部實測配適，或至少用低／高情境各跑一次看結果差多少。</div>`;
+  }else{
+    const iv=pdImportValues();src=iv.d;
+    if(src.length<8){
+      $("#pdOut").innerHTML=`<div class="banner warn">${iv.st||"本站"} 目前只有 ${src.length} 筆實測，配適曲線至少要 8 筆才不算亂猜。先在最上面匯入 CSV（或換組別／場次／工站），不然就切到「四筆手填」並看它的不確定區間。</div>`;
+      return;
+    }
+    if(mode==="auto"){fits=pdFitAll(src);fit=fits[0];
+      data=Array.from({length:n},()=>fit.sample(r)).sort((a,b)=>a-b);
+      srcLabel=`${iv.g||""}${iv.round?" "+iv.round:" 全部場次"}・${iv.st} 全部 ${src.length} 筆實測，自動配適選 ${fit.name}（${fit.par}）`;
+    }else{
+      data=Array.from({length:n},()=>src[Math.floor(r()*src.length)]).sort((a,b)=>a-b);
+      srcLabel=`${iv.g||""}${iv.round?" "+iv.round:" 全部場次"}・${iv.st} 全部 ${src.length} 筆實測，經驗重抽（產生值只會是實測出現過的秒數）`;
+    }
+    ci=pdBootMeanCI(src,r,1000);
+    if(src.length<20)warn=`<div class="banner warn">實測只有 ${src.length} 筆，配適和區間都還偏粗；能再多量幾場，結果會穩很多。</div>`;
   }
-  els.forEach(e=>e.style.outline="");
-  const m=xs.reduce((a,b)=>a+b,0)/xs.length;
-  const sdAuto=Math.sqrt(xs.reduce((a,x)=>a+(x-m)*(x-m),0)/(xs.length-1));
-  const sdIn=+$("#pdSd").value,sd=sdIn>0?sdIn:sdAuto;
-  const dist=$("#pdDist").value,n=+$("#pdN").value,r=mkRng(M.seed||1);
-  const data=Array.from({length:n},()=>pdSample(r,dist,m,sd)).sort((a,b)=>a-b);
   const gm=data.reduce((a,b)=>a+b,0)/n,gsd=Math.sqrt(data.reduce((a,x)=>a+(x-gm)*(x-gm),0)/(n-1));
   const q=p=>data[Math.min(n-1,Math.floor(p*n))];
-  pdData={st:+$("#pdSt").value,data,mean:gm,sd:gsd};
-  const lo=data[0],hi=data[n-1],bins=24,bw=(hi-lo)/bins||1,cnts=Array(bins).fill(0);
-  data.forEach(x=>cnts[Math.min(bins-1,Math.floor((x-lo)/bw))]++);
+  const sm=src.reduce((a,b)=>a+b,0)/src.length;
+  pdData={st:stIdx,data,mean:gm,sd:gsd,srcN:src.length,ciLo:ci[0],ciHi:ci[1]};
+  // 圖：實測直方圖 + 配適曲線（四筆模式畫產生資料直方圖）
+  const chartSrc=mode==="four"?data:src;
+  const lo=Math.min(...chartSrc),hi=Math.max(...chartSrc);
+  const bins=mode==="four"?24:Math.max(8,Math.min(16,Math.round(Math.sqrt(src.length)*1.5)));
+  const bw=(hi-lo)/bins||1,cnts=Array(bins).fill(0);
+  chartSrc.forEach(x=>cnts[Math.min(bins-1,Math.floor((x-lo)/bw))]++);
   const mx=Math.max(...cnts),W=240,H=90,barW=W/bins;
-  const bars=cnts.map((c,i)=>`<rect x="${(i*barW).toFixed(1)}" y="${(H-c/mx*H).toFixed(1)}" width="${(barW-1).toFixed(1)}" height="${(c/mx*H).toFixed(1)}" fill="var(--pri)" opacity=".85"><title>${f1(lo+i*bw,0)}–${f1(lo+(i+1)*bw,0)} 秒：${c} 筆</title></rect>`).join("");
-  const dn={gamma:"Gamma",normal:"常態",tri:"三角",unif:"均勻",exp:"指數"}[dist];
-  $("#pdOut").innerHTML=`<div class="kpis">
-    <div class="kpi"><b>${f1(gm,1)} 秒</b><span>產生資料平均（CT）</span></div>
-    <div class="kpi"><b>${f1(gsd,1)} 秒</b><span>標準差（CV ${f1(gsd/gm,2)}）</span></div>
-    <div class="kpi"><b>${f1(q(.05),0)} / ${f1(q(.5),0)} / ${f1(q(.95),0)}</b><span>P5 / 中位數 / P95 秒</span></div>
-    <div class="kpi"><b>${n} 筆</b><span>${dn}分配・實測 ${xs.length} 筆平均 ${f1(m,1)} 秒、樣本標準差 ${f1(sdAuto,1)} 秒${sdIn>0?`・手動標準差 ${f1(sd,1)} 秒`:""}</span></div></div>
-   <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:110px;background:var(--bg);border:1px solid var(--line);border-radius:10px">${bars}</svg>
-   <div class="row" style="justify-content:space-between"><span class="mut">最快 ${f1(lo,1)} 秒</span><span class="mut">最慢 ${f1(hi,1)} 秒</span></div>
-   <p class="mut">前 20 筆：${data.slice(0,20).map(x=>f1(x,1)).join("、")}…</p>`;
-  $("#pdApply").disabled=false;$("#pdCsv").disabled=false;
+  const bars=cnts.map((c,i)=>`<rect x="${(i*barW).toFixed(1)}" y="${(H-c/mx*H).toFixed(1)}" width="${(barW-1).toFixed(1)}" height="${(c/mx*H).toFixed(1)}" fill="var(--pri)" opacity=".55"><title>${f1(lo+i*bw,0)}–${f1(lo+(i+1)*bw,0)} 秒：${c} 筆</title></rect>`).join("");
+  let curve="";
+  if(fit){const pts=[];for(let i=0;i<=60;i++){const x=lo+(hi-lo)*i/60;
+      const y=fit.pdf(x)*src.length*bw;pts.push(`${(i/60*W).toFixed(1)},${(H-Math.min(y,mx)/mx*H).toFixed(1)}`)}
+    curve=`<polyline points="${pts.join(" ")}" fill="none" stroke="var(--bad)" stroke-width="2"/>`}
+  const fitTable=fits?`<div class="tw"><table><tr><th>曲線<th>參數<th>AIC（越小越像）<th>KS 距離（越小越像）</tr>
+    ${fits.map((f,i)=>`<tr><td><b>${f.name}</b>${i===0?" ✓ 選用":""}<td>${f.par}<td>${f1(f.aic,1)}<td>${f1(f.ks,3)}</tr>`).join("")}</table></div>
+    <p class="mut">紅線是選用曲線，長條是實測分布；紅線跟長條形狀對不上，就代表這條曲線不適合，換經驗重抽比較老實。</p>`:"";
+  $("#pdOut").innerHTML=`${warn}<div class="kpis">
+    <div class="kpi"><b>${f1(sm,1)} 秒</b><span>實測平均（${src.length} 筆）</span></div>
+    <div class="kpi"><b>${f1(ci[0],1)}–${f1(ci[1],1)}</b><span>平均 95% 不確定區間（秒）</span></div>
+    <div class="kpi"><b>${f1(gm,1)} 秒</b><span>產生資料平均（CT）・標準差 ${f1(gsd,1)}（CV ${f1(gsd/gm,2)}）</span></div>
+    <div class="kpi"><b>${f1(q(.05),0)} / ${f1(q(.5),0)} / ${f1(q(.95),0)}</b><span>P5 / 中位數 / P95 秒・產生 ${n} 筆</span></div></div>
+   <p class="mut">${esc(srcLabel)}</p>
+   <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:110px;background:var(--bg);border:1px solid var(--line);border-radius:10px">${bars}${curve}</svg>
+   <div class="row" style="justify-content:space-between"><span class="mut">最快 ${f1(lo,1)} 秒</span><span class="mut">${mode==="four"?"產生資料分布":"實測分布"+(fit?"＋配適曲線":"")}</span><span class="mut">最慢 ${f1(hi,1)} 秒</span></div>
+   ${fitTable}
+   <p class="mut">套用時：中情境用產生平均，低／高情境用區間下／上限當 CT（CV 不變）。三種都跑一次，結論如果翻盤，代表實測還不夠，別只報中間那個數字。前 20 筆：${data.slice(0,20).map(x=>f1(x,1)).join("、")}…</p>`;
+  $("#pdApply").disabled=false;$("#pdApplyLo").disabled=false;$("#pdApplyHi").disabled=false;$("#pdCsv").disabled=false;
   $("#pdOut").scrollIntoView({behavior:"smooth",block:"nearest"});
 };
-$("#pdApply").onclick=()=>{if(!pdData)return;const s=M.stations[pdData.st];if(!s)return toast("工站不存在，請重新產生");
-  s.ct=+pdData.mean.toFixed(1);s.cv=+(pdData.sd/pdData.mean).toFixed(2);s.n=pdData.data.length;
-  render();toast(`✓ 已套用到 ${s.name}：CT ${s.ct} 秒、CV ${s.cv}，模擬已重跑`)};
+function pdApplyScenario(which){
+  if(!pdData)return;const s=M.stations[pdData.st];if(!s)return toast("工站不存在，請重新產生");
+  const ct=which==="lo"?pdData.ciLo:which==="hi"?pdData.ciHi:pdData.mean;
+  s.ct=+ct.toFixed(1);s.cv=+(pdData.sd/pdData.mean).toFixed(2);s.n=pdData.srcN;
+  render();toast(`✓ 已套用到 ${s.name}（${which==="lo"?"低":which==="hi"?"高":"中"}情境）：CT ${s.ct} 秒、CV ${s.cv}、實測 ${s.n} 筆，模擬已重跑`);
+}
+$("#pdApply").onclick=()=>pdApplyScenario("mid");
+$("#pdApplyLo").onclick=()=>pdApplyScenario("lo");
+$("#pdApplyHi").onclick=()=>pdApplyScenario("hi");
 $("#pdCsv").onclick=()=>{if(!pdData)return;
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob(["\ufeff秒數\n"+pdData.data.map(x=>x.toFixed(2)).join("\n")],{type:"text/csv"}));
