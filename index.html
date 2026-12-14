@@ -5367,7 +5367,7 @@ loadPreset(7);bomLoad();
     async function trainView(q) {
       const g = q.group || S.group, role = (q.camera === "entry" || q.camera === "exit") ? q.camera : "", fl = await flows(g, S.round).catch(() => []); let sts = stOf(fl); if (!sts.length) sts = Array.from({ length: 7 }, (_, i) => "ST0" + (i + 1));
       let st = q.station || S.tst; if (!sts.includes(st)) st = sts[0]; S.tst = st; save(); const B = `${UP()}samples/${g}/${st}${role ? `/${role}` : ""}`;
-      TR = { g, st, role, B, P: B, z: null, zones: [], cls: [], up: 0, gen: (TR.gen || 0) + 1, m: null };
+      TR = { g, st, role, B, P: B, z: null, zones: [], cls: [], up: 0, gen: (TR.gen || 0) + 1, m: null, importMode: "cropped", importBusy: false };
       $("#app").innerHTML = `<div class="card"><h2>AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁與雙鏡頭使用</span></h2>
       <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s => `<option ${s === st ? "selected" : ""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role ? "selected" : ""}>共用（A／B 都用，只訓練一次）</option><option value="entry" ${role === "entry" ? "selected" : ""}>鏡頭 A（進站）</option><option value="exit" ${role === "exit" ? "selected" : ""}>鏡頭 B（出站）</option></select></label><span id="tinfo" class="mut"></span></div>
       <details id="tsteps" style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary>${TR.z ? `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>先把鏡頭固定在正式檢查時的位置，黃色框要完整包住這支椅腳，盡量不要框到旁邊桌面或其他椅腳。</li><li>椅腳顏色正確時，按住「正確區」連拍；再把這支椅腳換成錯誤顏色，按住「錯誤區」連拍。錯誤區要真的拍到錯誤顏色的椅腳，不是拍空桌。</li><li>正確區、錯誤區各至少 10 張，建議各 30～50 張；可稍微改變椅腳角度、位置與光線，但保持相機和檢查框不變。</li><li>按「開始訓練」，查看即時預測是否能分清正確／錯誤，再按「儲存模型」。</li><li>每支椅腳都要各自建立檢查區域與模型，例如左前、右前、左後、右後分別設定預期顏色。</li></ol>` : `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍三種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）。每類拍 50～100 張，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先拍進「共用照片庫」的模組（例如背景庫），每一站勾選要用哪幾個庫就好，不用每站重拍；原本在本站按住大按鈕拍照片的方式照常可用</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol>`}</details></div>
@@ -5568,15 +5568,73 @@ loadPreset(7);bomLoad();
         stPut(p, b, "image/jpeg").catch(e => { if (!TR.libWarn) { TR.libWarn = 1; toast("照片庫上傳失敗：" + e.message) } });
       }, "image/jpeg", .85);
     }
+    // 匯入既有照片：直接匯入已裁切的椅腳特寫，或依目前黃色框從整張照片裁切。
+    async function tImportImageBlob(file, importZone, importMode) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(Error(`無法讀取圖片：${file.name}`)); im.src = url;
+        });
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) throw Error(`圖片尺寸無效：${file.name}`);
+        const side = Math.min(w, h), sx = (w - side) / 2, sy = (h - side) / 2;
+        const square = document.createElement("canvas"); square.width = square.height = 512;
+        const sc = square.getContext("2d", { alpha: false });
+        if (S.flip) { sc.translate(512, 0); sc.scale(-1, 1) }
+        sc.drawImage(img, sx, sy, side, side, 0, 0, 512, 512);
+        const out = document.createElement("canvas"); out.width = out.height = 224;
+        const oc = out.getContext("2d", { alpha: false });
+        if (importZone && importMode === "full") {
+          const z = importZone;
+          const zx = Math.max(0, Math.min(1, Number(z.x) || 0)) * 512;
+          const zy = Math.max(0, Math.min(1, Number(z.y) || 0)) * 512;
+          const zw = Math.max(1, Math.min(1 - (Number(z.x) || 0), Number(z.w) || 0) * 512);
+          const zh = Math.max(1, Math.min(1 - (Number(z.y) || 0), Number(z.h) || 0) * 512);
+          oc.drawImage(square, zx, zy, zw, zh, 0, 0, 224, 224);
+        } else {
+          oc.drawImage(square, 0, 0, 512, 512, 0, 0, 224, 224);
+        }
+        return await new Promise((resolve, reject) => out.toBlob(b => b ? resolve(b) : reject(Error(`圖片轉換失敗：${file.name}`)), "image/jpeg", .88));
+      } finally { URL.revokeObjectURL(url) }
+    }
+    async function tImportFiles(index, fileList) {
+      const target = TR.cls[index], files = [...(fileList || [])].filter(f => f && /^image\//i.test(f.type));
+      if (!target || !files.length) return toast("請選擇 JPG、PNG 或 WEBP 圖片");
+      if (TR.importBusy) return toast("目前正在匯入照片，請等這批完成");
+      const gen = TR.gen, samplePath = TR.P, importZone = TR.z ? { ...TR.z } : null, importMode = TR.importMode, status = $("#tImportStatus"); TR.importBusy = true;
+      let done = 0, failed = [];
+      try {
+        for (const file of files) {
+          if (TR.gen !== gen || TR.cls[index] !== target) break;
+          if (file.size > 20 * 1024 * 1024) { failed.push(`${file.name}（超過 20 MB）`); continue }
+          try {
+            const blob = await tImportImageBlob(file, importZone, importMode);
+            if (TR.gen !== gen || TR.cls[index] !== target || TR.P !== samplePath) break;
+            const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-48).replace(/\.[^.]+$/, "") || "photo";
+            const path = `${samplePath}/${target.id}/import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safe}.jpg`;
+            await stPut(path, blob, "image/jpeg"); target.files.push(path); done++;
+          } catch (e) { failed.push(`${file.name}（${e.message || "匯入失敗"}）`) }
+          if (status) status.textContent = `正在匯入「${target.name}」：${done + failed.length}/${files.length}，成功 ${done} 張`;
+        }
+        if (TR.gen === gen) {
+          tDraw();
+          const msg = `「${target.name}」成功匯入 ${done} 張${failed.length ? `，${failed.length} 張失敗` : ""}。照片已保存到雲端；要讓模型使用新照片，請重新訓練並儲存模型。`;
+          const st = $("#tImportStatus"); if (st) st.textContent = msg;
+          toast(msg);
+          if (failed.length) console.warn("照片匯入失敗", failed);
+        }
+      } finally { TR.importBusy = false }
+    }
     function tDraw() {
       const el = $("#tcls"); if (!el) return;
-      el.innerHTML = TR.cls.map((c, i) => {
+      const importPanel = TR.z ? `<div class="card" style="border:1px solid var(--pri)"><h2>匯入既有椅腳照片</h2><p class="mut" style="margin:0 0 8px">先選擇照片格式，再到下方「正確區」或「錯誤區」按「匯入照片」。可一次多選，不必重新用相機拍攝。</p><label class="mut" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">照片格式 <select id="tImportMode"><option value="cropped" ${TR.importMode !== "full" ? "selected" : ""}>已裁切好的椅腳特寫（直接匯入）</option><option value="full" ${TR.importMode === "full" ? "selected" : ""}>整張相機畫面（依目前黃色框自動裁切）</option></select></label><p class="mut" style="font-size:12px;margin:6px 0 0">匯入後會自動轉成模型使用的 224×224 JPG，存入目前工站／椅腳區域的雲端照片資料夾。每張限制 20 MB。若選整張畫面，原照片的視角與黃色框設定應一致。</p><p id="tImportStatus" class="mut" style="margin:8px 0 0">目前區域：${esc(TR.z.name)}；選擇照片後會存入對應類別。</p></div>` : `<div class="card"><h2>匯入既有訓練照片</h2><p class="mut" style="margin:0">可在每個類別下方匯入多張 JPG、PNG 或 WEBP，照片會同步到雲端；匯入後請重新訓練並儲存模型。</p><p id="tImportStatus" class="mut" style="margin:8px 0 0"></p></div>`;
+      el.innerHTML = importPanel + TR.cls.map((c, i) => {
         const k = vKind(c.name), own = c.files.length + c.local.length, lib = TR.z ? 0 : tLibCountFor(c.id), n = own + lib, th = [...c.files.map(p => ({ p, u: stURL(p) })), ...c.local].reverse().slice(0, 12);
         const sampleHint = TR.z ? (c.id === "ngcolor" ? ZHINT.colorNg : k === "ok" ? ZHINT.ok : ZHINT.ng) : THINT[k];
         const sampleBadge = TR.z ? `<span class="fs-badge" style="background:${k === "ok" ? "var(--ok2)" : "var(--bad2)"};color:${k === "ok" ? "var(--ok)" : "var(--bad)"}">${k === "ok" ? "正確樣本區" : "錯誤樣本區"}</span>` : "";
         return `<div class="card"><h2><span>${esc(c.name)} ${sampleBadge}</span><span class="mut" id="tn${i}">${n} 張${lib ? `（本站 ${own}＋共用庫 ${lib}）` : ""}${n && n < 30 ? "（建議至少 30～50 張）" : ""}</span></h2>
         <p class="mut" style="margin:0 0 8px">${sampleHint}</p><div class="thumbs" id="tth${i}">${th.map(tTh).join("")}</div>${n > 12 ? `<div class="mut" style="font-size:12px;margin-top:4px">顯示最新 12 張，共 ${n} 張。點照片上的 ✕ 可以刪除那一張。</div>` : n ? `<div class="mut" style="font-size:12px;margin-top:4px">點照片上的 ✕ 可以刪除那一張。</div>` : ""}
-        <div class="row" style="margin-top:8px"><button class="ghost" data-x="${i}">清除這類全部照片</button>${!TR.z && c.id.startsWith("ng") ? `<button class="ghost" data-rm="${i}">刪除類別</button>` : ""}</div></div>`
+        <div class="row" style="margin-top:8px"><label class="btn ghost" style="display:inline-flex;align-items:center;gap:6px">匯入照片<input type="file" accept="image/*" multiple data-import="${i}" hidden></label><button class="ghost" data-x="${i}">清除這類全部照片</button>${!TR.z && c.id.startsWith("ng") ? `<button class="ghost" data-rm="${i}">刪除類別</button>` : ""}</div></div>`
       }).join("");
       const bx = $("#tbtns"); if (bx) {
         if (TR.z) {
@@ -5595,6 +5653,8 @@ loadPreset(7);bomLoad();
           b.onpointerdown = go; b.onpointerup = b.onpointercancel = b.onlostpointercapture = end; b.oncontextmenu = e => e.preventDefault(); tOneBtn()
         }
       }
+      const importMode = $("#tImportMode"); if (importMode) importMode.onchange = e => { TR.importMode = e.target.value === "full" ? "full" : "cropped" };
+      el.querySelectorAll("[data-import]").forEach(inp => inp.onchange = async () => { const fs = inp.files; await tImportFiles(+inp.dataset.import, fs); inp.value = "" });
       tTot(); tLibRender();
       el.onclick = e => { const t = e.target.closest(".th"); if (t) tDelOne(t.dataset.p) };
       el.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
