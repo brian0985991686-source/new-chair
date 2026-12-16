@@ -567,6 +567,8 @@
 
     #vv {
       width: 100%;
+      aspect-ratio: 1/1;
+      object-fit: cover;
       border-radius: 12px;
       display: none
     }
@@ -4948,12 +4950,12 @@ loadPreset(7);bomLoad();
     const camBar = () => `<div class="row camb"><button class="ghost" data-flip>左右翻轉${S.flip ? "（已翻轉）" : ""}</button><button class="ghost" data-cam>${S.cam === "user" ? "前鏡頭" : "後鏡頭"}（點我切換）</button><label class="mut" style="display:flex;align-items:center;gap:6px;font-size:13px">廣角<input type="range" data-zoom min="0.5" max="3" step="0.1" value="${S.zoom || 1}" style="width:110px">焦距<b data-zoomv>${(S.zoom || 1).toFixed(1)}x</b></label></div>`;
     function camBind(restart) {
       document.querySelectorAll("[data-zoom]").forEach(r => r.oninput = async () => {
-        S.zoom = +r.value; save();
+        S.zoom = +r.value; save(); if (typeof TR !== "undefined" && TR.B) tSaveZones();
         document.querySelectorAll("[data-zoomv]").forEach(b => b.textContent = S.zoom.toFixed(1) + "x");
         const vv = document.querySelector("#tv") || $("#vv");
         if (vv && vv.srcObject && !(await camApplyZoom(vv.srcObject)) && !S.zoomWarn) { S.zoomWarn = 1; toast("這支鏡頭不支援調焦距/廣角，滑桿不會生效") }
       });
-      document.querySelectorAll("[data-flip]").forEach(b => b.onclick = () => { S.flip = !S.flip; save(); document.body.classList.toggle("vflip", S.flip); b.textContent = "左右翻轉" + (S.flip ? "（已翻轉）" : ""); toast(S.flip ? "已左右翻轉（拍照和辨識也一起翻）" : "已恢復原本方向") });
+      document.querySelectorAll("[data-flip]").forEach(b => b.onclick = () => { S.flip = !S.flip; save(); if (typeof TR !== "undefined" && TR.B) tSaveZones(); document.body.classList.toggle("vflip", S.flip); b.textContent = "左右翻轉" + (S.flip ? "（已翻轉）" : ""); toast(S.flip ? "已左右翻轉（拍照和辨識也一起翻）" : "已恢復原本方向") });
       document.querySelectorAll("[data-cam]").forEach(b => b.onclick = async () => { S.cam = S.cam === "user" ? "environment" : "user"; save(); b.textContent = `${S.cam === "user" ? "前鏡頭" : "後鏡頭"}（點我切換）`; await restart(); const vv = document.querySelector("#tv") || $("#vv"), tr = vv && vv.srcObject && vv.srcObject.getVideoTracks()[0], actual = tr && tr.getSettings && tr.getSettings().facingMode; toast(actual && actual !== S.cam ? "這台裝置切不過去，實際還是" + (actual === "user" ? "前鏡頭" : "後鏡頭") : "已切換到" + (S.cam === "user" ? "前鏡頭" : "後鏡頭")) })
     }
     const vSrc = () => { const v = document.querySelector("#cam video"); return v && v.readyState >= 2 ? v : $("#vv") && $("#vv").readyState >= 2 ? $("#vv") : null };
@@ -5038,7 +5040,7 @@ loadPreset(7);bomLoad();
         catch (e) { V.zoneConfigSaveError = e.message || String(e) }
       }
       if (V.gen !== g) return;
-      V.zones = loaded; V.zoneTotal = zs.length; V.zoneConfigPath = zonesPath;
+      V.zones = loaded; V.zoneTotal = zs.length; V.zoneConfigPath = zonesPath; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); const vv = $("#vv"); if (vv && vv.srcObject) camApplyZoom(vv.srcObject); if (zj.cam.facing && zj.cam.facing !== S.cam) toast("訓練時用的是" + (zj.cam.facing === "user" ? "前鏡頭" : "後鏡頭") + "，這支手機目前是" + (S.cam === "user" ? "前鏡頭" : "後鏡頭") + "，請切換成一樣") }
       const failed = loaded.filter(x => !x.loaded).length;
       if (zs.length && $("#vsm")) {
         const summary = loaded.map(x => `${esc(x.z.name)}：${x.method === "color" ? "傳統顏色比對" : x.loaded ? "AI 模型已載入" : "AI 模型未載入"}`).join("、");
@@ -5050,7 +5052,7 @@ loadPreset(7);bomLoad();
     function vRenderZoneOverlay(results = V.zoneLast || []) {
       const el = $("#vzl"); if (!el) return;
       const map = new Map((results || []).map(x => [String(x.id), x]));
-      el.innerHTML = (V.zones || []).map(({ z }) => {
+      el.innerHTML = (V.zones || []).filter(({ z }) => (z.face || 1) === (V.zoneFace || 1)).map(({ z }) => {
         const r = map.get(String(z.id)), col = !r ? "#ffd60a" : r.k === "ok" ? "#30d158" : r.k === "ng" ? "#ff453a" : "#ffd60a";
         return `<div class="zr" style="left:${z.x * 100}%;top:${z.y * 100}%;width:${z.w * 100}%;height:${z.h * 100}%;border:3px solid ${col};border-radius:8px;box-sizing:border-box"><span style="background:${col};color:#000">${esc(z.name)}${r ? (r.k === "ok" ? " ✓" : r.k === "ng" ? " ✕" : " ?") : ""}</span></div>`;
       }).join("");
@@ -5084,7 +5086,18 @@ loadPreset(7);bomLoad();
           out.push({ id: z.id, name: z.name, c: best.name, p: best.p, k: !confident ? "review" : kind === "ok" ? "ok" : "ng", method: "ai", labels: item.labels || [], scores: scores.slice(0, 5), preview });
         } else out.push({ id: z.id, name: z.name, c: "AI 辨識失敗，需人工覆核", p: 0, k: "review", method: "ai", labels: item.labels || [], preview });
       }
-      V.zoneLast = out; if (showDebug) vRenderZoneDebug(out); return out;
+      const faceOf = id => (zones.find(x => String(x.z.id) === String(id))?.z.face) || 1;
+      const faces = [...new Set(out.map(x => faceOf(x.id)))];
+      let bestFace = faces[0], bestScore = -1e9;
+      for (const f of faces) {
+        const rows = out.filter(x => faceOf(x.id) === f);
+        const score = rows.filter(x => x.k === "ok").length * 2 - rows.filter(x => x.k === "ng").length * 3 - rows.filter(x => x.k === "review").length;
+        if (score > bestScore) { bestScore = score; bestFace = f }
+      }
+      const picked = out.filter(x => faceOf(x.id) === bestFace).map(x => ({ ...x, face: bestFace }));
+      V.zoneLast = picked; V.zoneFace = bestFace;
+      if (showDebug) vRenderZoneDebug(picked);
+      return picked;
     }
     function vRenderZoneDebug(results = V.zoneLast || []) {
       const el = $("#vzoneDebug"); if (!el) return;
@@ -5287,7 +5300,7 @@ loadPreset(7);bomLoad();
       $("#app").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${title}</h2><div class="mut">${esc(T.g)}・${esc(T.st)}｜${T.r === "OFFICIAL" ? "正式實作" : "第 " + esc(T.r) + " 次測試"}</div></div><a class="btn ghost" href="#/timer">返回工站列表</a></div><p class="mut">${T.dualRole === "entry" ? "這支手機負責本站進站感測與開工（只有起始站需要進站手機）。" : `這支手機負責 ${esc(T.st)} 完工感測、成品拍攝與 AI 品檢${T.succ[0] ? `，完工同時幫 <b>${esc(T.succ[0])}</b> 開工，${esc(T.succ[0])} 不用再放進站手機` : ""}。`}所有手機請登入同一帳號（或同一組邀請碼）。</p></div>
       <div id="dualStatus" class="banner">尚未啟動鏡頭。按下方按鈕允許使用相機。</div>
       <div class="kpis"><div class="kpi"><b id="dualProduct">等待產品</b><span>目前產品編號</span></div><div class="kpi"><b id="dualStarted">--</b><span>本站開始時間</span></div><div class="kpi"><b>${T.dualRole === "entry" ? "START" : "END + QC"}</b><span>此手機角色</span></div></div>
-      <div class="card"><div style="max-width:560px;margin:auto;position:relative"><video id="vv" playsinline muted style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#000"></video><div id="vzl" style="position:absolute;inset:0;pointer-events:none"></div>${camBar()}<div class="row" style="justify-content:center;margin-top:12px"><button id="dualCamStart" class="act">啟動此手機鏡頭</button><button id="dualCamStop" class="ghost">停止鏡頭</button></div><p id="vl" class="vl" style="margin-top:12px">AI 模型載入中…</p></div></div>
+      <div class="card"><div style="max-width:560px;margin:auto;position:relative"><video id="vv" playsinline muted style="display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#000"></video><div id="vzl" style="position:absolute;inset:0;pointer-events:none"></div>${camBar()}<div class="row" style="justify-content:center;margin-top:12px"><button id="dualCamStart" class="act">啟動此手機鏡頭</button><button id="dualCamStop" class="ghost">停止鏡頭</button></div><p id="vl" class="vl" style="margin-top:12px">AI 模型載入中…</p></div></div>
       ${T.dualRole === "exit" ? `<div class="card"><h2 style="margin:0 0 6px">正確率 <span class="mut" style="font-size:13px">出站即時檢查</span></h2><div id="dualAcc" class="mut">鏡頭啟動後開始計算…</div></div>` : ""}
       <div class="card np" id="zoneDebugCard"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">椅腳顏色辨識診斷</h2><div class="row" style="gap:6px"><button class="ghost" id="vTestZones">測試目前相機畫面</button><button class="ghost" id="vReloadZones">重新載入區域模型</button></div></div><p class="mut" style="font-size:13px;margin:6px 0">顯示這支手機實際使用的椅腳模型、相機裁切圖與每個類別的預測分數。</p><div id="vzoneDebug" class="mut">正在載入椅腳區域設定…</div></div>
       ${T.dualFallback ? `<div class="card"><h2>手動備援操作 <span class="mode-tag hybrid">混合備援已啟用</span></h2><p class="mut">正常情況由鏡頭自動觸發。相機失效、遮擋或辨識不穩時，可使用下方按鈕接管；系統仍會保留同一個產品編號與前後站交接。</p><div class="fallback-actions">${T.dualRole === "entry" ? `<button id="dualManualStart" class="fallback-start">手動開始本站計時</button><div class="fallback-caption">按下後會建立本站 Session；鏡頭恢復後不會重複開工。</div>` : `<button id="dualManualFinish" class="fallback-end" disabled>手動完工＋AI 品檢</button><div class="fallback-caption">按下後以當下時間結束，仍會拍照並執行 AI 品檢；未取得模型時會標記需人工覆核。</div>`}</div></div>` : ""}
@@ -5422,7 +5435,7 @@ loadPreset(7);bomLoad();
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
       const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream({ width: { ideal: 640 }, height: { ideal: 640 } }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
       document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
-      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; await tScope(null); tLibLoad();
+      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; TR.faceCount = Math.max(+(zj && zj.faceCount) || 0, ...TR.zones.map(x => x.face || 1), 1); TR.face = 1; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); if (TR.s) camApplyZoom(TR.s) } await tScope(null); tLibLoad();
       $("#tadd").onclick = async () => {
         const n = $("#tnew").value.trim(); if (!n) return toast("請輸入類別名稱"); if (["bg", "work", "ok"].includes(vKind(n))) return toast("不良類別名稱不要用「空、組裝、完成、正確、OK」開頭");
         TR.cls.push({ id: "ng" + Date.now().toString(36), name: n.slice(0, 12), files: [], local: [] }); $("#tnew").value = ""; tDraw(); tSaveCls()
@@ -5439,7 +5452,7 @@ loadPreset(7);bomLoad();
         for (const path of modelBases) { if (await stJSON(path)) { hasSavedAI = true; break } }
         if ((isFootZone(z) || hasSavedAI) && z.mode !== "ai") { z.mode = "ai"; await tSaveZones(); }
       }
-      TR.z = z; TR.P = z ? `${TR.B}/z_${z.id}` : TR.B; TR.m = null; TR.live = 0; TR.cls = []; TR.sel = null; TR.selFace = null; tGuide();
+      TR.z = z; if (z) TR.face = z.face || 1; TR.P = z ? `${TR.B}/z_${z.id}` : TR.B; TR.m = null; TR.live = 0; TR.cls = []; TR.sel = null; TR.selFace = null; tGuide();
       $("#tsave").disabled = 1; $("#tprog").textContent = ""; $("#tlive").textContent = ""; tZones(); $("#tcls").innerHTML = '<p class="mut">讀取照片中…</p>';
       const cj = await stJSON(TR.P + "/classes.json"); if (g !== TR.gen || TR.z !== z) return; let base = cj && Array.isArray(cj.cls) ? cj.cls : (z ? ZDEF : TDEF);
       TR.nextErrNo = 0; // 舊 classes.json 的 nextErrNo 殘留計數器不採用，類別建好後由現有錯誤分類推導
@@ -5491,24 +5504,36 @@ loadPreset(7);bomLoad();
         ];
         TR.zoneNegFiles = filesFor(badIds); // 舊錯誤區照片保留，訓練時當錯誤樣本，不用再拍
         await tSaveCls();
-        const goodCount = TR.cls[0].files.length, badCount = TR.cls[1].files.length;
+        const goodCount = TR.cls[0].files.length, badCount = (TR.zoneNegFiles || []).length;
         const note = `正確區 ${goodCount} 張。錯誤區不用拍：訓練時系統自動拿其他椅腳的正確照片當錯誤樣本${badCount ? `，舊錯誤照片 ${badCount} 張也一起用` : ""}。`;
         const ti = $("#tinfo"); if (ti) ti.textContent = note;
         const tp = $("#tprog"); if (tp) tp.textContent = note;
       }
       if (g === TR.gen && TR.z === z) tDraw()
     }
-    const tSaveZones = () => stPut(TR.B + "/zones.json", JSON.stringify({ zones: TR.zones }), "application/json").catch(e => toast("區域儲存失敗：" + e.message));
+    const tSaveZones = () => stPut(TR.B + "/zones.json", JSON.stringify({ zones: TR.zones, faceCount: TR.faceCount || 1, cam: { zoom: S.zoom || 1, flip: !!S.flip, facing: S.cam } }), "application/json").catch(e => toast("區域儲存失敗：" + e.message));
     function tZones() {
       const bar = $("#tzbar"), ov = $("#tzl"); if (!bar) return; const z = TR.z;
-      bar.innerHTML = `<span class="mut">檢查範圍：</span><button class="${z ? "ghost" : ""}" data-zs="">整張（啟動／結束）</button>${TR.zones.map(x => `<button class="${z && z.id === x.id ? "" : "ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}<button class="ghost" id="tzadd">＋ 新增椅腳區域</button>${z ? `<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode === "color" ? "" : "ghost"}" data-zm="color" ${isFootZone(z) ? 'disabled title="椅腳區固定使用 AI 比對"' : ""}>傳統顏色比對</button><button class="${z.mode === "color" ? "ghost" : ""}" data-zm="ai">AI 影像正誤比對</button>` : ""}
+      const face = TR.face || 1, faceCount = Math.max(TR.faceCount || 1, ...TR.zones.map(x => x.face || 1));
+      bar.innerHTML = `<span class="mut">檢查範圍：</span><button class="${z ? "ghost" : ""}" data-zs="">整張（啟動／結束）</button><span class="mut" style="margin-left:8px">面：</span>${Array.from({ length: faceCount }, (_, i) => `<button class="${face === i + 1 && z ? "" : "ghost"}" data-face="${i + 1}">正確第${cnNum(i + 1)}面</button>`).join("")}<button class="ghost" id="tzfaceadd">＋ 新增面</button><span class="mut" style="margin-left:8px">第${cnNum(face)}面四個角：</span>${TR.zones.filter(x => (x.face || 1) === face).map(x => `<button class="${z && z.id === x.id ? "" : "ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}<button class="ghost" id="tzadd">＋ 新增角</button>${z ? `<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode === "color" ? "" : "ghost"}" data-zm="color" ${isFootZone(z) ? 'disabled title="椅腳區固定使用 AI 比對"' : ""}>傳統顏色比對</button><button class="${z.mode === "color" ? "ghost" : ""}" data-zm="ai">AI 影像正誤比對</button>` : ""}
       <div class="mut" style="width:100%;font-size:13px">${z ? `${z.mode === "color" ? `「${esc(z.name)}」目前使用傳統色相比對，只記錄框內平均顏色；若有反光、陰影或背景干擾，建議切換成<b style="color:var(--pri)">AI 影像正誤比對</b>。` : `「${esc(z.name)}」使用<b style="color:var(--pri)">AI 影像正誤比對</b>：黃色框內的畫面會交給模型分析。下方會有「正確區」和「錯誤區」兩組樣本；請分別拍攝正確顏色與錯誤顏色，模型會在完工時比對，低於信心門檻則要求人工覆核。`}` : "拍四種狀態，同一支鏡頭就好，不用切換前後鏡頭：「啟動」＝產品剛放上桌、組裝中，「結束」＝做好的成品，「空桌・其他」＝沒有產品的畫面（空桌、手、地板、亂掃），「錯誤一」＝第 1 種組錯的整張成品。只負責出站（或進站）的手機也一樣，四種都要拍，模型才分得出來、不會亂掃就結束、顏色錯也不會放行。選好要拍哪一類，按住大按鈕連拍，拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
-      ov.innerHTML = TR.zones.map(x => `<div class="zr${z && z.id === x.id ? " on" : ""}" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%"><span>${esc(x.name)}</span></div>`).join("");
+      ov.innerHTML = TR.zones.filter(x => (x.face || 1) === (TR.face || 1)).map(x => `<div class="zr${z && z.id === x.id ? " on" : ""}" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%"><span>${esc(x.name)}</span></div>`).join("");
       bar.querySelectorAll("[data-zs]").forEach(b => b.onclick = () => tScope(b.dataset.zs || null));
+      bar.querySelectorAll("[data-face]").forEach(b => b.onclick = () => {
+        TR.face = +b.dataset.face;
+        const first = TR.zones.find(x => (x.face || 1) === TR.face);
+        if (first) tScope(first.id); else { TR.z = null; tZones(); toast(`正確第${cnNum(TR.face)}面還沒有角，按「＋ 新增角」框四個角`) }
+      });
+      $("#tzfaceadd").onclick = async () => {
+        TR.faceCount = Math.max(TR.faceCount || 1, ...TR.zones.map(x => x.face || 1)) + 1;
+        TR.face = TR.faceCount; TR.z = null; await tSaveZones(); tZones();
+        toast(`已新增正確第${cnNum(TR.face)}面，把椅子轉到這一面，按「＋ 新增角」框四個角`);
+      };
       $("#tzadd").onclick = () => {
-        const def = ["左前椅腳", "右前椅腳", "左後椅腳", "右後椅腳"].find(n => !TR.zones.some(x => x.name === n)) || "椅腳區域" + (TR.zones.length + 1);
-        const name = (prompt("這個檢查區域叫什麼？（例如左前椅腳）", def) || "").trim(); if (!name) return;
-        if (TR.zones.some(x => x.name === name)) return toast("已經有同名區域了，換個名字");
+        const face = TR.face || 1;
+        const def = ["左前椅腳", "右前椅腳", "左後椅腳", "右後椅腳"].find(n => !TR.zones.some(x => (x.face || 1) === face && x.name === n)) || "椅腳區域" + (TR.zones.length + 1);
+        const name = (prompt(`正確第${cnNum(face)}面的這個角叫什麼？（例如左前椅腳）`, def) || "").trim(); if (!name) return;
+        if (TR.zones.some(x => (x.face || 1) === face && x.name === name)) return toast("這一面已經有同名的角了，換個名字");
         toast("在鏡頭畫面上拖曳，框出「" + name + "」的位置"); tDrawZone(name, null);
       };
 
@@ -5550,7 +5575,7 @@ loadPreset(7);bomLoad();
       ov.onpointerup = async e => {
         if (!s) return; const p = pt(e), r = { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) }; s = null; ov.onpointerdown = ov.onpointermove = ov.onpointerup = null; ov.classList.remove("draw");
         if (r.w < .08 || r.h < .08) { toast("框太小了，請再框大一點"); return tZones() }
-        if (old) { Object.assign(old, r); toast("✓ 已更新位置。位置變了，建議清除這個區域的舊照片重新拍") } else { const useAI = confirm(`「${name}」要用哪種方式檢查？\n\n按「確定」＝AI 影像正誤比對（可拍「正確區／錯誤區」樣本，適合椅腳顏色辨識）\n按「取消」＝傳統顏色比對（只比較平均色相，容易受反光、陰影影響）`); const z = { id: Date.now().toString(36), name, mode: useAI ? "ai" : "color", ...r }; TR.zones.push(z); old = z; toast("✓ 已新增區域「" + name + "」") }
+        if (old) { Object.assign(old, r); toast("✓ 已更新位置。位置變了，建議清除這個區域的舊照片重新拍") } else { const useAI = confirm(`「${name}」要用哪種方式檢查？\n\n按「確定」＝AI 影像正誤比對（可拍「正確區／錯誤區」樣本，適合椅腳顏色辨識）\n按「取消」＝傳統顏色比對（只比較平均色相，容易受反光、陰影影響）`); const z = { id: Date.now().toString(36), name, face: TR.face || 1, mode: useAI ? "ai" : "color", ...r }; TR.zones.push(z); old = z; toast("✓ 已新增區域「" + name + "」") }
         await tSaveZones(); tScope(old.id)
       }
     }
@@ -5832,7 +5857,7 @@ loadPreset(7);bomLoad();
         const okCls = TR.cls.find(c => c.id === "ok");
         if (!okCls || cnt(okCls) < 10) return toast(`「${TR.z.name}」正確區少於 10 張，先補拍正確顏色`);
         const neg = [...(TR.zoneNegFiles || [])];
-        for (const z2 of TR.zones.filter(x => x.id !== TR.z.id)) { try { neg.push(...(await stList(`${TR.B}/z_${z2.id}/ok`)).map(x => `${TR.B}/z_${z2.id}/ok/${x.name}`)) } catch { } }
+        for (const z2 of TR.zones.filter(x => x.id !== TR.z.id && (x.face || 1) === (TR.z.face || 1))) { try { neg.push(...(await stList(`${TR.B}/z_${z2.id}/ok`)).map(x => `${TR.B}/z_${z2.id}/ok/${x.name}`)) } catch { } }
         if (neg.length < 10) return toast("錯誤樣本不夠：先把其他椅腳區域建好、各拍正確區，系統才能自動拿來當錯誤樣本");
         use = [{ id: "ok", name: "正確區", files: okCls.files, local: okCls.local, faces: [] }, { id: "ngcolor", name: "錯誤區", files: [...new Set(neg)], local: [], faces: [] }];
       }
@@ -5866,7 +5891,7 @@ loadPreset(7);bomLoad();
         const lacking = TR.zones.filter(z => okFiles[z.id].length < 10);
         if (lacking.length) { pg.textContent = ""; btn.disabled = 0; return toast(`「${lacking[0].name}」正確區少於 10 張（目前 ${okFiles[lacking[0].id].length} 張），先補拍再一起訓練`) }
         for (let zi = 0; zi < TR.zones.length; zi++) {
-          const z = TR.zones[zi], pos = okFiles[z.id], neg = TR.zones.filter(x => x.id !== z.id).flatMap(x => okFiles[x.id]);
+          const z = TR.zones[zi], pos = okFiles[z.id], neg = TR.zones.filter(x => x.id !== z.id && (x.face || 1) === (z.face || 1)).flatMap(x => okFiles[x.id]);
           pg.textContent = `訓練「${z.name}」（${zi + 1}/${TR.zones.length}）：正確 ${pos.length} 張、自動錯誤樣本 ${neg.length} 張…`;
           const m = await tmImage.createTeachable({ tfjsVersion: tf.version.tfjs, tmVersion: "2.4.7", packageVersion: tmImage.version, packageName: "@teachablemachine/image", modelName: `${TR.g}-${TR.st}${TR.role ? "-" + TR.role : ""}-${z.name}`, imageSize: 224, labels: [] }, { version: 2, alpha: .35 });
           m.setLabels(["正確區", "錯誤區"]);
