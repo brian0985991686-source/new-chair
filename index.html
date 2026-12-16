@@ -5357,10 +5357,12 @@ loadPreset(7);bomLoad();
     const isErrSub = c => !!c && c.id !== "err" && (String(c.id).startsWith("err") || /^錯誤[一二三四五六七八九十]+$/.test(c.name || ""));
     const isErrCls = c => !!c && (c.id === "err" || isErrSub(c));
     // 面相照片集：正確／每個錯誤子分類底下可一直新增（正確第一面…、錯誤一第一面…），
-    // 只是管理用子集，訓練時合併回父分類，不會變成 24 個模型分類。編號刪除後不重用。
+    // 只是管理用子集，訓練時合併回父分類，不會變成 24 個模型分類。編號刪除後新增會補回空缺。
     const cnNum = n => n <= 10 ? (n === 10 ? "十" : ERR_NUM[n - 1]) : n < 20 ? "十" + ERR_NUM[n - 11] : ERR_NUM[Math.floor(n / 10) - 1] + "十" + (n % 10 ? ERR_NUM[n % 10 - 1] : "");
     const hasFaces = c => !!c && (c.id === "end" || c.id === "err" || isErrSub(c));
     const faceName = (c, n) => (c.id === "end" ? "正確" : c.name) + "第" + cnNum(n) + "面";
+    const nextFaceNoOf = c => { const used = new Set((c.faces || []).map(f => f.no)); let n = 1; while (used.has(n)) n++; return n };
+    const nextErrNoOf = () => { const used = new Set((TR.cls || []).filter(isErrCls).map(errNoOf)); let n = 2; while (used.has(n)) n++; return n };
     const faceCnt = f => f.files.length + f.local.length;
     const clsOwnCnt = c => c.files.length + c.local.length;
     const clsFaceCnt = c => (c.faces || []).reduce((s, f) => s + faceCnt(f), 0);
@@ -5426,15 +5428,15 @@ loadPreset(7);bomLoad();
         // 面相照片集：從 classes.json 讀回定義，照片在各自資料夾；父分類本體照片＝未分面，全部保留
         const withFaces = c => {
           const src = base.find(x => x.id === c.id) || {};
-          const faces = (Array.isArray(src.faces) ? src.faces : []).filter(f => f && f.id).map(f => ({ id: f.id, name: f.name || faceName(c, f.no || 1), no: f.no || 0, files: lists[f.id] || [], local: [] }));
-          return { ...c, faces, nextFaceNo: Math.max(+(src.nextFaceNo) || 0, ...faces.map(f => (f.no || 0) + 1), 1) };
+          const faces = (Array.isArray(src.faces) ? src.faces : []).filter(f => f && f.id).map(f => ({ id: f.id, name: f.name || faceName(c, f.no || 1), no: f.no || 0, files: lists[f.id] || [], local: [] })).sort((x, y) => x.no - y.no);
+          const used = new Set(faces.map(f => f.no)); let nf = 1; while (used.has(nf)) nf++; return { ...c, faces, nextFaceNo: nf };
         };
         const sub1 = base.find(c => isErrSub(c) && errNoOf(c) === 1);
         TR.cls = TDEF.map(c => {
           if (c.id !== "err") return withFaces({ ...c, files: [...new Set([...(lists[c.id] || []), ...byKind(vKind(c.name))])], local: [] });
           const ec = withFaces({ ...c, errNo: 1, files: [...new Set([...(lists.err || []), ...(sub1 ? lists[sub1.id] || [] : []), ...base.filter(x => /^\s*錯誤區/.test(x.name) && x.id !== "err" && !isErrSub(x)).flatMap(x => lists[x.id] || [])])], local: [] });
           if (sub1 && Array.isArray(sub1.faces)) sub1.faces.filter(f => f && f.id && !ec.faces.some(x => x.id === f.id)).forEach(f => ec.faces.push({ id: f.id, name: f.name || faceName(ec, f.no || 1), no: f.no || 0, files: lists[f.id] || [], local: [] }));
-          ec.nextFaceNo = Math.max(ec.nextFaceNo || 1, ...ec.faces.map(f => (f.no || 0) + 1));
+          ec.nextFaceNo = nextFaceNoOf(ec);
           return ec;
         });
         // 錯誤二、錯誤三…各自保留成獨立類別（照片在各自資料夾）
@@ -5673,9 +5675,9 @@ loadPreset(7);bomLoad();
           <div class="row" style="margin-top:8px"><button class="${sel ? "" : "ghost"}" data-fsel="${i}:${fi}">拍這一面</button><label class="btn ghost" style="display:inline-flex;align-items:center;gap:6px">匯入照片<input type="file" accept="image/*" multiple data-import-face="${i}:${fi}" hidden></label><button class="ghost" data-fx="${i}:${fi}">清除這一集</button><button class="ghost" data-frm="${i}:${fi}">刪除照片集</button></div></div>`;
         }).join("");
         return `<div class="card"><h2><span>${esc(c.name)} ${sampleBadge}</span><span class="mut" id="tn${i}">${n} 張${breakdown}${n && n < 30 ? "（建議至少 30～50 張）" : ""}</span></h2>
-        <p class="mut" style="margin:0 0 8px">${sampleHint}</p>${!TR.z && hasFaces(c) ? `<div class="row" style="margin:0 0 8px"><button data-fadd="${i}">＋ 新增面相照片集（${esc(faceName(c, c.nextFaceNo || 1))}）</button></div>` : ""}${faceCards}${own ? `${faces.length ? '<div class="mut" style="font-size:13px;margin:10px 0 4px">未分面照片（直接拍在這一類的舊照片，照常訓練）：</div>' : ""}<div class="thumbs" id="tth${i}">${th.map(tTh).join("")}</div>${own > 12 ? `<div class="mut" style="font-size:12px;margin-top:4px">顯示最新 12 張，共 ${own} 張。點照片上的 ✕ 可以刪除那一張。</div>` : `<div class="mut" style="font-size:12px;margin-top:4px">點照片上的 ✕ 可以刪除那一張。</div>`}` : `<div class="thumbs" id="tth${i}"></div>`}
+        <p class="mut" style="margin:0 0 8px">${sampleHint}</p>${!TR.z && hasFaces(c) ? `<div class="row" style="margin:0 0 8px"><button data-fadd="${i}">＋ 新增面相照片集（${esc(faceName(c, nextFaceNoOf(c)))}）</button></div>` : ""}${faceCards}${own ? `${faces.length ? '<div class="mut" style="font-size:13px;margin:10px 0 4px">未分面照片（直接拍在這一類的舊照片，照常訓練）：</div>' : ""}<div class="thumbs" id="tth${i}">${th.map(tTh).join("")}</div>${own > 12 ? `<div class="mut" style="font-size:12px;margin-top:4px">顯示最新 12 張，共 ${own} 張。點照片上的 ✕ 可以刪除那一張。</div>` : `<div class="mut" style="font-size:12px;margin-top:4px">點照片上的 ✕ 可以刪除那一張。</div>`}` : `<div class="thumbs" id="tth${i}"></div>`}
         <div class="row" style="margin-top:10px"><label class="btn ghost" style="display:inline-flex;align-items:center;gap:6px">匯入照片${faces.length ? "（未分面）" : ""}<input type="file" accept="image/*" multiple data-import="${i}" hidden></label><button class="ghost" data-x="${i}">${faces.length ? "清除未分面照片" : "清除這類全部照片"}</button>${!TR.z && (c.id.startsWith("ng") || isErrSub(c)) ? `<button class="ghost" data-rm="${i}">刪除這個分類</button>` : ""}</div></div>`
-      }).join("") + (TR.z ? "" : `<div class="card" style="border:1px dashed var(--bad)"><h2>錯誤分類</h2><p class="mut" style="margin:0 0 8px">四支不同顏色椅腳共有 5 種組錯，上面已經有錯誤一。每按一次往下新增一個分類（錯誤二、錯誤三…）；每個分類底下再按「＋ 新增面相照片集」加第一面、第二面…，四面各拍一集，訓練時合併回該分類。正確組法一樣：在「結束」底下加正確第一面到第四面。分類與照片集都存在這個工站／鏡頭角色底下，重新整理還在，不會串到別站。</p><button id="tAddErr">＋ 新增錯誤分類（${esc(errName(TR.nextErrNo || 1))}）</button></div>`);
+      }).join("") + (TR.z ? "" : `<div class="card" style="border:1px dashed var(--bad)"><h2>錯誤分類</h2><p class="mut" style="margin:0 0 8px">四支不同顏色椅腳共有 5 種組錯，上面已經有錯誤一。每按一次往下新增一個分類（錯誤二、錯誤三…）；每個分類底下再按「＋ 新增面相照片集」加第一面、第二面…，四面各拍一集，訓練時合併回該分類。正確組法一樣：在「結束」底下加正確第一面到第四面。分類與照片集都存在這個工站／鏡頭角色底下，重新整理還在，不會串到別站。</p><button id="tAddErr">＋ 新增錯誤分類（${esc(errName(nextErrNoOf()))}）</button></div>`);
       const bx = $("#tbtns"); if (bx) {
         if (TR.z) {
           bx.innerHTML = TR.cls.map((c, i) => `<button class="hold k-${vKind(c.name)}" data-c="${i}"><span>${""} ${esc(c.name)}</span><b id="tb${i}">${c.files.length + c.local.length}</b></button>`).join("");
@@ -5696,7 +5698,7 @@ loadPreset(7);bomLoad();
       }
       const importMode = $("#tImportMode"); if (importMode) importMode.onchange = e => { TR.importMode = e.target.value === "full" ? "full" : "cropped" };
       const addErr = $("#tAddErr"); if (addErr) addErr.onclick = () => {
-        const no = TR.nextErrNo || 1; TR.nextErrNo = no + 1;
+        const no = nextErrNoOf(); TR.nextErrNo = no + 1;
         const c = { id: "err" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: errName(no), errNo: no, files: [], local: [], faces: [], nextFaceNo: 1 };
         const at = TR.cls.reduce((m, x, i) => isErrCls(x) ? i + 1 : m, TR.cls.length);
         TR.cls.splice(at, 0, c); TR.sel = at; TR.selFace = null; tDraw(); tSaveCls();
@@ -5706,9 +5708,9 @@ loadPreset(7);bomLoad();
       el.querySelectorAll("[data-import-face]").forEach(inp => inp.onchange = async () => { const [i, fi] = inp.dataset.importFace.split(":").map(Number), fs = inp.files; await tImportFiles(i, fs, fi); inp.value = "" });
       el.querySelectorAll("[data-fadd]").forEach(b => b.onclick = () => {
         const i = +b.dataset.fadd, c = TR.cls[i]; if (!c || !hasFaces(c)) return;
-        c.faces = c.faces || []; const no = c.nextFaceNo || 1; c.nextFaceNo = no + 1;
+        c.faces = c.faces || []; const no = nextFaceNoOf(c); c.nextFaceNo = no + 1;
         const f = { id: "face" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: faceName(c, no), no, files: [], local: [] };
-        c.faces.push(f); TR.sel = i; TR.selFace = c.faces.length - 1; tDraw(); tSaveCls();
+        c.faces.push(f); c.faces.sort((x, y) => x.no - y.no); TR.sel = i; TR.selFace = c.faces.indexOf(f); tDraw(); tSaveCls();
         toast(`✓ 已新增「${f.name}」，已選好這一集，按住上面大按鈕連拍，或在這一集匯入照片`);
       });
       el.querySelectorAll("[data-fsel]").forEach(b => b.onclick = () => { const [i, fi] = b.dataset.fsel.split(":").map(Number); TR.sel = i; TR.selFace = fi; tDraw(); toast(`目前拍攝目標：「${TR.cls[i].faces[fi].name}」，按住上面大按鈕連拍`) });
@@ -5720,7 +5722,7 @@ loadPreset(7);bomLoad();
       el.querySelectorAll("[data-frm]").forEach(b => b.onclick = async () => {
         const [i, fi] = b.dataset.frm.split(":").map(Number), c = TR.cls[i], f = c?.faces?.[fi]; if (!f) return;
         const n = faceCnt(f);
-        if (!confirm(n ? `刪除照片集「${f.name}」和它的 ${n} 張照片？刪掉就回不來了。下一個新增的會是「${faceName(c, c.nextFaceNo || 1)}」，編號不重用。` : `刪除空照片集「${f.name}」？下一個新增的會是「${faceName(c, c.nextFaceNo || 1)}」，編號不重用。`)) return;
+        if (!confirm(n ? `刪除照片集「${f.name}」和它的 ${n} 張照片？刪掉就回不來了。下一個新增的會是「${faceName(c, nextFaceNoOf(c))}」，新增時會補回這個編號。` : `刪除空照片集「${f.name}」？下一個新增的會是「${faceName(c, nextFaceNoOf(c))}」，新增時會補回這個編號。`)) return;
         try {
           f.local.forEach(x => x.del = 1);
           if (n) await stDel([...f.files, ...f.local.map(x => x.p)]);
