@@ -5480,10 +5480,16 @@ loadPreset(7);bomLoad();
     const tSaveZones = () => stPut(TR.B + "/zones.json", JSON.stringify({ zones: TR.zones }), "application/json").catch(e => toast("區域儲存失敗：" + e.message));
     function tZones() {
       const bar = $("#tzbar"), ov = $("#tzl"); if (!bar) return; const z = TR.z;
-      bar.innerHTML = `<span class="mut">檢查範圍：</span><button class="${z ? "ghost" : ""}" data-zs="">整張（啟動／結束）</button>${TR.zones.map(x => `<button class="${z && z.id === x.id ? "" : "ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}${z ? `<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode === "color" ? "" : "ghost"}" data-zm="color" ${isFootZone(z) ? 'disabled title="椅腳區固定使用 AI 比對"' : ""}>傳統顏色比對</button><button class="${z.mode === "color" ? "ghost" : ""}" data-zm="ai">AI 影像正誤比對</button>` : ""}
-      <div class="mut" style="width:100%;font-size:13px">${z ? `${z.mode === "color" ? `「${esc(z.name)}」目前使用傳統色相比對，只記錄框內平均顏色；若有反光、陰影或背景干擾，建議切換成<b style="color:var(--pri)">AI 影像正誤比對</b>。` : `「${esc(z.name)}」使用<b style="color:var(--pri)">AI 影像正誤比對</b>：黃色框內的畫面會交給模型分析。下方會有「正確區」和「錯誤區」兩組樣本；請分別拍攝正確顏色與錯誤顏色，模型會在完工時比對，低於信心門檻則要求人工覆核。`}` : "拍四種狀態，同一支鏡頭就好，不用切換前後鏡頭：「啟動」＝產品剛放上桌、組裝中，「結束」＝做好的成品，「空桌・其他」＝沒有產品的畫面（空桌、手、地板、亂掃），「錯誤區」＝椅腳顏色裝錯的整張成品。只負責出站（或進站）的手機也一樣，四種都要拍，模型才分得出來、不會亂掃就結束、顏色錯也不會放行。選好要拍哪一類，按住大按鈕連拍，拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
+      bar.innerHTML = `<span class="mut">檢查範圍：</span><button class="${z ? "ghost" : ""}" data-zs="">整張（啟動／結束）</button>${TR.zones.map(x => `<button class="${z && z.id === x.id ? "" : "ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}<button class="ghost" id="tzadd">＋ 新增椅腳區域</button>${z ? `<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode === "color" ? "" : "ghost"}" data-zm="color" ${isFootZone(z) ? 'disabled title="椅腳區固定使用 AI 比對"' : ""}>傳統顏色比對</button><button class="${z.mode === "color" ? "ghost" : ""}" data-zm="ai">AI 影像正誤比對</button>` : ""}
+      <div class="mut" style="width:100%;font-size:13px">${z ? `${z.mode === "color" ? `「${esc(z.name)}」目前使用傳統色相比對，只記錄框內平均顏色；若有反光、陰影或背景干擾，建議切換成<b style="color:var(--pri)">AI 影像正誤比對</b>。` : `「${esc(z.name)}」使用<b style="color:var(--pri)">AI 影像正誤比對</b>：黃色框內的畫面會交給模型分析。下方會有「正確區」和「錯誤區」兩組樣本；請分別拍攝正確顏色與錯誤顏色，模型會在完工時比對，低於信心門檻則要求人工覆核。`}` : "拍四種狀態，同一支鏡頭就好，不用切換前後鏡頭：「啟動」＝產品剛放上桌、組裝中，「結束」＝做好的成品，「空桌・其他」＝沒有產品的畫面（空桌、手、地板、亂掃），「錯誤一」＝第 1 種組錯的整張成品。只負責出站（或進站）的手機也一樣，四種都要拍，模型才分得出來、不會亂掃就結束、顏色錯也不會放行。選好要拍哪一類，按住大按鈕連拍，拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
       ov.innerHTML = TR.zones.map(x => `<div class="zr${z && z.id === x.id ? " on" : ""}" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%"><span>${esc(x.name)}</span></div>`).join("");
       bar.querySelectorAll("[data-zs]").forEach(b => b.onclick = () => tScope(b.dataset.zs || null));
+      $("#tzadd").onclick = () => {
+        const def = ["左前椅腳", "右前椅腳", "左後椅腳", "右後椅腳"].find(n => !TR.zones.some(x => x.name === n)) || "椅腳區域" + (TR.zones.length + 1);
+        const name = (prompt("這個檢查區域叫什麼？（例如左前椅腳）", def) || "").trim(); if (!name) return;
+        if (TR.zones.some(x => x.name === name)) return toast("已經有同名區域了，換個名字");
+        toast("在鏡頭畫面上拖曳，框出「" + name + "」的位置"); tDrawZone(name, null);
+      };
 
       $("#app").classList.toggle("zc", !!(z && z.mode === "color")); tColor();
       bar.querySelectorAll("[data-zm]").forEach(b => b.onclick = async () => {
