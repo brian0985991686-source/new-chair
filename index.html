@@ -3333,7 +3333,20 @@ loadPreset(7);bomLoad();
     }
     function rtReconnect() { }
     document.addEventListener("visibilitychange", () => { if (!document.hidden && AU.s && RT.cb) { try { RT.cb() } catch { } } });
-    const api = async (p, m = "GET", b, pref) => { const r = await fetch(`${SB}/rest/v1/${p}`, { method: m, headers: { ...await hdr(), "Content-Type": "application/json", Prefer: pref || "return=minimal" }, body: b && JSON.stringify(b) }); if (r.status === 401 && AU.s) { auSave(null); route() } if (!r.ok) { let j = {}; try { j = await r.json() } catch { } const t = [j.message, j.details, j.hint, j.code].filter(Boolean).join(" | "); if (isGuest() && (r.status === 401 || r.status === 403 || /row-level security|permission denied|42501/i.test(t))) { if (r.status === 401) throw Error("訪客登入憑證已失效。請重新整理頁面，再按「訪客模式」重新登入。"); throw Error(`訪客已成功登入 Supabase，但資料表「${String(p).split(/[?]/)[0]}」的資料權限或 RLS 政策未允許這個操作（${t || "HTTP " + r.status}）。請執行專案內的 guest_auth_rls_fix.sql；不需要開放 anon 公開寫入權限。`) } throw Error(/does not exist|schema cache|column/i.test(t) ? "資料庫還沒更新，請先執行專案內對應的 SQL 更新檔" : r.status + " " + (t || "Supabase request failed")) } return m === "GET" ? r.json() : null };
+    // GET 沒指定 limit 時自動分頁，避免 Supabase 單次 1000 筆上限造成資料被截斷
+    const api = async (p, m = "GET", b, pref) => {
+      if (m !== "GET" || /[?&](limit|offset)=/.test(p)) return apiOnce(p, m, b, pref);
+      const all = [], sep = p.includes("?") ? "&" : "?";
+      for (;;) { const rows = await apiOnce(`${p}${sep}limit=1000&offset=${all.length}`); if (!Array.isArray(rows)) return rows; for (const x of rows) all.push(x); if (rows.length < 1000) return all }
+    };
+    // 流程覆寫：新資料寫入失敗時還原舊流程，避免整組流程被清空
+    const replaceFlow = async (pk, rows) => {
+      const path = `station_flow?group_id=eq.${pk}`, old = await api(`${path}&select=*`);
+      await api(path, "DELETE");
+      try { await api("station_flow", "POST", rows) }
+      catch (e) { if (old.length) await api("station_flow", "POST", old); throw e }
+    };
+    const apiOnce = async (p, m = "GET", b, pref) => { const r = await fetch(`${SB}/rest/v1/${p}`, { method: m, headers: { ...await hdr(), "Content-Type": "application/json", Prefer: pref || "return=minimal" }, body: b && JSON.stringify(b) }); if (r.status === 401 && AU.s) { auSave(null); route() } if (!r.ok) { let j = {}; try { j = await r.json() } catch { } const t = [j.message, j.details, j.hint, j.code].filter(Boolean).join(" | "); if (isGuest() && (r.status === 401 || r.status === 403 || /row-level security|permission denied|42501/i.test(t))) { if (r.status === 401) throw Error("訪客登入憑證已失效。請重新整理頁面，再按「訪客模式」重新登入。"); throw Error(`訪客已成功登入 Supabase，但資料表「${String(p).split(/[?]/)[0]}」的資料權限或 RLS 政策未允許這個操作（${t || "HTTP " + r.status}）。請執行專案內的 guest_auth_rls_fix.sql；不需要開放 anon 公開寫入權限。`) } throw Error(/does not exist|schema cache|column/i.test(t) ? "資料庫還沒更新，請先執行專案內對應的 SQL 更新檔" : r.status + " " + (t || "Supabase request failed")) } return m === "GET" ? r.json() : null };
     const rpc = async (fn, b = {}) => { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: "POST", headers: { ...await hdr(), "Content-Type": "application/json" }, body: JSON.stringify(b) }); let j = null; try { j = await r.json() } catch { } if (!r.ok) throw Error(j && /could not find|does not exist/i.test(j.message || "") ? (/guest_invite/i.test(fn) ? "資料庫還沒更新，請先在 Supabase SQL Editor 執行「智椅工坊_全部資料庫設定_合併版.sql」" : "資料庫還沒更新，請先執行資料庫設定 SQL") : (j && j.message) || r.status); return j };
     const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const S = Object.assign({ group: "G01", round: "1", cfg: {}, thr: 1.5, arch: {}, mat: {}, tmode: "scan", target: {}, opSt: "" }, JSON.parse(localStorage.ie2 || "{}"));
@@ -4062,8 +4075,8 @@ loadPreset(7);bomLoad();
           }; dw();
           $("#dfa").onclick = () => { rw.push({ s: "", n: "", nm: "" }); dw() };
           $("#dfChain").onclick = () => { rw.forEach((x, i) => { x.n = i < rw.length - 1 ? (rw[i + 1].s || "") : "" }); dw(); toast("已依列表順序自動串接（請按儲存套用）") };
-          $("#dfs").onclick = async () => { const ok = rw.filter(x => x.s); if (!ok.length) return toast("請至少設定一個工站"); try { await api(`station_flow?group_id=eq.${pk}`, "DELETE"); await api("station_flow", "POST", ok.map(x => ({ group_id: pk, station_id: x.s, station_name: x.nm, next_station_id: x.n }))); toast("✓ 工作站順序已儲存"); rd() } catch (e) { toast("儲存失敗：" + e.message) } };
-          document.querySelectorAll("[data-dp]").forEach(b => b.onclick = async () => { const P = PRESET[b.dataset.dp]; if (!confirm(`將【${pk}】流程改為 ${b.dataset.dp} 站？`)) return; try { await api(`station_flow?group_id=eq.${pk}`, "DELETE"); await api("station_flow", "POST", P.n.map((n, i) => ({ group_id: pk, station_id: "ST0" + (i + 1), station_name: n, next_station_id: P.nx(i) }))); toast("✓ 流程已更新"); rd() } catch (e) { toast("更新失敗：" + e.message) } });
+          $("#dfs").onclick = async () => { const ok = rw.filter(x => x.s); if (!ok.length) return toast("請至少設定一個工站"); try { await replaceFlow(pk, ok.map(x => ({ group_id: pk, station_id: x.s, station_name: x.nm, next_station_id: x.n }))); toast("✓ 工作站順序已儲存"); rd() } catch (e) { toast("儲存失敗：" + e.message) } };
+          document.querySelectorAll("[data-dp]").forEach(b => b.onclick = async () => { const P = PRESET[b.dataset.dp]; if (!confirm(`將【${pk}】流程改為 ${b.dataset.dp} 站？`)) return; try { await replaceFlow(pk, P.n.map((n, i) => ({ group_id: pk, station_id: "ST0" + (i + 1), station_name: n, next_station_id: P.nx(i) }))); toast("✓ 流程已更新"); rd() } catch (e) { toast("更新失敗：" + e.message) } });
         }
         if ($("#dwSave")) $("#dwSave").onclick = async () => {
           const btn = $("#dwSave"); btn.disabled = 1;
@@ -4724,14 +4737,14 @@ loadPreset(7);bomLoad();
           const code = $("#fcode").value.trim().toUpperCase(); if (!code) return toast("請輸入分享碼"); try {
             const d = await rpc("get_flow_share", { p_code: code }); if (!d || !d.flow) return toast("找不到這組分享碼");
             if (!confirm(`套用分享碼 ${code} 的流程（${d.flow.length} 條連線）到【${pk}】？目前的流程會被取代（不影響已記錄的事件）。`)) return;
-            await api(`station_flow?group_id=eq.${pk}`, "DELETE"); await api("station_flow", "POST", d.flow.map(x => ({ group_id: pk, station_id: x.s, station_name: x.nm || "", next_station_id: x.n || "" }))); S.cfg[pk] = Object.assign(S.cfg[pk] || {}, d.cfg || {}); save(); toast("✓ 已套用分享的流程並同步至看板"); qrTimerHub()
+            await replaceFlow(pk, d.flow.map(x => ({ group_id: pk, station_id: x.s, station_name: x.nm || "", next_station_id: x.n || "" }))); S.cfg[pk] = Object.assign(S.cfg[pk] || {}, d.cfg || {}); save(); toast("✓ 已套用分享的流程並同步至看板"); qrTimerHub()
           } catch (e) { toast("套用失敗：" + e.message) }
         };
-        $("#fs").onclick = async () => { const ok = rw.filter(x => x.s); if (!ok.length) return toast("請至少設定一個工站"); try { await api(`station_flow?group_id=eq.${pk}`, "DELETE"); await api("station_flow", "POST", ok.map(x => ({ group_id: pk, station_id: x.s, station_name: x.nm, next_station_id: x.n }))); toast("✓ 工作站順序已儲存並同步至看板"); qrTimerHub() } catch (e) { toast("儲存失敗：" + e.message) } }
+        $("#fs").onclick = async () => { const ok = rw.filter(x => x.s); if (!ok.length) return toast("請至少設定一個工站"); try { await replaceFlow(pk, ok.map(x => ({ group_id: pk, station_id: x.s, station_name: x.nm, next_station_id: x.n }))); toast("✓ 工作站順序已儲存並同步至看板"); qrTimerHub() } catch (e) { toast("儲存失敗：" + e.message) } }
       }
       document.querySelectorAll("[data-p]").forEach(b => b.onclick = async () => {
         const P = PRESET[b.dataset.p]; if (!confirm(`將【${pk}】流程改為 ${b.dataset.p} 站？既有流程會被取代（不影響已記錄的事件）。`)) return;
-        try { await api(`station_flow?group_id=eq.${pk}`, "DELETE"); await api("station_flow", "POST", P.n.map((n, i) => ({ group_id: pk, station_id: "ST0" + (i + 1), station_name: n, next_station_id: P.nx(i) }))); toast("✓ 流程已更新並同步至看板"); qrTimerHub() } catch (e) { toast("更新失敗：" + e.message) }
+        try { await replaceFlow(pk, P.n.map((n, i) => ({ group_id: pk, station_id: "ST0" + (i + 1), station_name: n, next_station_id: P.nx(i) }))); toast("✓ 流程已更新並同步至看板"); qrTimerHub() } catch (e) { toast("更新失敗：" + e.message) }
       })
     }
     // ---- 計時器（QR 掃碼開工／完工）----
@@ -4925,7 +4938,7 @@ loadPreset(7);bomLoad();
     const vAvg = (v, z) => { const d = vZone(v, z, 24).getContext("2d").getImageData(4, 4, 16, 16).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++ } return { r: r / n, g: g / n, b: b / n } };
     const hsv = ({ r, g, b }) => { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; let h = 0; if (d) { h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360 } return { h, s: M ? d / M : 0, v: M } };
     const cName = c => { const x = hsv(c); if (x.v < .2) return "黑"; if (x.s < .22) return x.v > .75 ? "白" : "灰"; return [[15, "紅"], [40, "橙"], [70, "黃"], [160, "綠"], [200, "青"], [255, "藍"], [320, "紫"], [361, "紅"]].find(([t]) => x.h < t)[1] };
-    const cMatch = (c, ref, tol = 30) => { const a = hsv(c), b = hsv(ref); if (b.s < .22 || a.s < .22) return b.s < .22 && a.s < .22 && Math.abs(a.v - b.v) < .25; const dh = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h)); return dh <= tol };
+    const cMatch = (c, ref, tol = 30) => { const a = hsv(c), b = hsv(ref); if (a.v < .2 || b.v < .2) return a.v < .25 && b.v < .25; if (b.s < .22 || a.s < .22) return b.s < .22 && a.s < .22 && Math.abs(a.v - b.v) < .25; const dh = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h)); return dh <= tol };
     const cCss = c => `rgb(${c.r | 0},${c.g | 0},${c.b | 0})`;
     // 開鏡頭：facingMode 用 exact 強制前／後鏡頭（只寫字串是「偏好」，iPhone 常不理、永遠給後鏡頭）；
     // exact 失敗就從裝置清單依名稱挑，還是失敗才退回偏好模式
@@ -5253,8 +5266,8 @@ loadPreset(7);bomLoad();
         const ai = V.m ? await vJudge() : null, zr = await vZJudge();
         const manualReason = $("#dualReason")?.value || "";
         const failedZone = zr.find(z => z.k === "ng"), reviewZone = zr.find(z => z.k === "review");
-        const bad = !!manualReason || !ai || (ai.k !== "ok" && ai.k !== "work") || ai.p < S.vth || !!failedZone || !!reviewZone;
-        const why = manualReason || (!ai ? "未取得影像模型－需人工覆核" : (ai.k !== "ok" && ai.k !== "work") ? vWhy(ai.c) : ai.p < S.vth ? "AI信心不足－需人工覆核" : failedZone ? `${failedZone.name}-${vWhy(failedZone.c)}` : reviewZone ? `${reviewZone.name}-辨識信心不足需人工覆核` : "");
+        const bad = !!manualReason || !ai || ai.k !== "ok" || ai.p < S.vth || !!failedZone || !!reviewZone;
+        const why = manualReason || (!ai ? "未取得影像模型－需人工覆核" : ai.k === "work" ? "尚未辨識為完成－需人工覆核" : ai.k !== "ok" ? vWhy(ai.c) : ai.p < S.vth ? "AI信心不足－需人工覆核" : failedZone ? `${failedZone.name}-${vWhy(failedZone.c)}` : reviewZone ? `${reviewZone.name}-辨識信心不足需人工覆核` : "");
         const status = bad ? `SCRAP:AI-${String(why).slice(0, 30)}` : "COMPLETED";
         const qc = { class_name: ai?.c || null, confidence: ai?.p ?? null, passed: !bad, reason: why || null, zones: zr.map(z => ({ name: z.name, result: z.c, confidence: z.p, decision: z.k, method: z.method || null, alternatives: z.scores || [], passed: z.k === "ok" })) };
         const existing = await api(`event?station_session_id=eq.${encodeURIComponent(session.id)}&select=id`);
@@ -5290,7 +5303,7 @@ loadPreset(7);bomLoad();
       if (k !== "ok" && k !== "work" && k !== "ng" && stable(3)) T.dualNeedClear = false;
       const ngCorners = (V.zoneLast || []).filter(z => z.k === "ng").length;
       if (ngCorners >= 2) return `⚠ 組錯：${ngCorners} 個角顏色對不上，不能完工、不能繼續計時。請把椅腳重組正確，框全變綠後才會放行。`;
-      if (T.dualSession && !T.dualNeedClear && (k === "ok" || k === "ng") && a.p >= .9 && stable(Math.max(3, Math.ceil((S.vend || 1.5) / .35)))) await dualFinishSession();
+      if (T.dualSession && !T.dualNeedClear && (k === "ok" || k === "ng") && V.sp / V.sn >= (S.vth ?? .7) && stable(Math.max(3, Math.ceil((S.vend || 1.5) / .35)))) await dualFinishSession();
       return T.dualSession ? `追蹤 ${T.dualSession.product_id}；鏡頭 B 看到「結束」就結束計時。` : `等待前站交接／進站鏡頭開工；目前沒有待完工產品。`;
     }
     async function dualCameraView(q) {
