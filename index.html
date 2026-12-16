@@ -5041,7 +5041,7 @@ loadPreset(7);bomLoad();
         catch (e) { V.zoneConfigSaveError = e.message || String(e) }
       }
       if (V.gen !== g) return;
-      V.zones = loaded; V.zoneTotal = zs.length; V.zoneConfigPath = zonesPath; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); const vv = $("#vv"); if (vv && vv.srcObject) camApplyZoom(vv.srcObject); if (zj.cam.facing && zj.cam.facing !== S.cam) toast("訓練時用的是" + (zj.cam.facing === "user" ? "前鏡頭" : "後鏡頭") + "，這支手機目前是" + (S.cam === "user" ? "前鏡頭" : "後鏡頭") + "，請切換成一樣") }
+      V.zones = loaded; V.zoneTotal = zs.length; V.zoneConfigPath = zonesPath; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); const vv = $("#vv"); if (vv && vv.srcObject) camApplyZoom(vv.srcObject); document.querySelectorAll("[data-zoom]").forEach(r => r.value = S.zoom || 1); document.querySelectorAll("[data-zoomv]").forEach(b => b.textContent = (S.zoom || 1).toFixed(1) + "x"); if (zj.cam.facing && zj.cam.facing !== S.cam) toast("訓練時用的是" + (zj.cam.facing === "user" ? "前鏡頭" : "後鏡頭") + "，這支手機目前是" + (S.cam === "user" ? "前鏡頭" : "後鏡頭") + "，請切換成一樣") }
       const failed = loaded.filter(x => !x.loaded).length;
       if (zs.length && $("#vsm")) {
         const summary = loaded.map(x => `${esc(x.z.name)}：${x.method === "color" ? "傳統顏色比對" : x.loaded ? "AI 模型已載入" : "AI 模型未載入"}`).join("、");
@@ -5055,7 +5055,7 @@ loadPreset(7);bomLoad();
       const map = new Map((results || []).map(x => [String(x.id), x]));
       el.innerHTML = (V.zones || []).filter(({ z }) => (z.face || 1) === (V.zoneFace || 1)).map(({ z }) => {
         const r = map.get(String(z.id)), col = !r ? "#ffd60a" : r.k === "ok" ? "#30d158" : r.k === "ng" ? "#ff453a" : "#ffd60a";
-        return `<div class="zr" style="left:${z.x * 100}%;top:${z.y * 100}%;width:${z.w * 100}%;height:${z.h * 100}%;border:3px solid ${col};border-radius:8px;box-sizing:border-box"><span style="background:${col};color:#000">${esc(z.name)}${r ? (r.k === "ok" ? " ✓" : r.k === "ng" ? " ✕" : " ?") : ""}</span></div>`;
+        return `<div class="zr" style="left:${(S.flip ? 1 - z.x - z.w : z.x) * 100}%;top:${z.y * 100}%;width:${z.w * 100}%;height:${z.h * 100}%;border:3px solid ${col};border-radius:8px;box-sizing:border-box"><span style="background:${col};color:#000">${esc(z.name)}${r ? (r.k === "ok" ? " ✓" : r.k === "ng" ? " ✕" : " ?") : ""}</span></div>`;
       }).join("");
     }
     async function vZJudge(showDebug = false) {
@@ -5439,7 +5439,7 @@ loadPreset(7);bomLoad();
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
       const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream(); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
       document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
-      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; TR.faceCount = Math.max(+(zj && zj.faceCount) || 0, ...TR.zones.map(x => x.face || 1), 1); TR.face = 1; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); if (TR.s) camApplyZoom(TR.s) } await tScope(null); tLibLoad();
+      const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; TR.faceCount = Math.max(+(zj && zj.faceCount) || 0, ...TR.zones.map(x => x.face || 1), 1); TR.face = 1; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); if (TR.s) camApplyZoom(TR.s) } await tScope(null); tLibLoad(); tSaveZones();
       $("#tadd").onclick = async () => {
         const n = $("#tnew").value.trim(); if (!n) return toast("請輸入類別名稱"); if (["bg", "work", "ok"].includes(vKind(n))) return toast("不良類別名稱不要用「空、組裝、完成、正確、OK」開頭");
         TR.cls.push({ id: "ng" + Date.now().toString(36), name: n.slice(0, 12), files: [], local: [] }); $("#tnew").value = ""; tDraw(); tSaveCls()
@@ -5521,7 +5521,7 @@ loadPreset(7);bomLoad();
       const face = TR.face || 1, faceCount = Math.max(TR.faceCount || 1, ...TR.zones.map(x => x.face || 1));
       bar.innerHTML = `<span class="mut">檢查範圍：</span><button class="${z ? "ghost" : ""}" data-zs="">整張（啟動／結束）</button><span class="mut" style="margin-left:8px">面：</span>${Array.from({ length: faceCount }, (_, i) => `<button class="${face === i + 1 && z ? "" : "ghost"}" data-face="${i + 1}">正確第${cnNum(i + 1)}面</button>`).join("")}<button class="ghost" id="tzfaceadd">＋ 新增面</button><span class="mut" style="margin-left:8px">第${cnNum(face)}面四個角：</span>${TR.zones.filter(x => (x.face || 1) === face).map(x => `<button class="${z && z.id === x.id ? "" : "ghost"}" data-zs="${x.id}">${esc(x.name)}</button>`).join("")}<button class="ghost" id="tzadd">＋ 新增角</button>${z ? `<button class="ghost" id="tzre">重新框選</button><button class="ghost" id="tzdel">刪除這個區域</button><span class="mut" style="margin-left:6px">檢查方式：</span><button class="${z.mode === "color" ? "" : "ghost"}" data-zm="color" ${isFootZone(z) ? 'disabled title="椅腳區固定使用 AI 比對"' : ""}>傳統顏色比對</button><button class="${z.mode === "color" ? "ghost" : ""}" data-zm="ai">AI 影像正誤比對</button>` : ""}
       <div class="mut" style="width:100%;font-size:13px">${z ? `${z.mode === "color" ? `「${esc(z.name)}」目前使用傳統色相比對，只記錄框內平均顏色；若有反光、陰影或背景干擾，建議切換成<b style="color:var(--pri)">AI 影像正誤比對</b>。` : `「${esc(z.name)}」使用<b style="color:var(--pri)">AI 影像正誤比對</b>：黃色框內的畫面會交給模型分析。下方會有「正確區」和「錯誤區」兩組樣本；請分別拍攝正確顏色與錯誤顏色，模型會在完工時比對，低於信心門檻則要求人工覆核。`}` : "拍四種狀態，同一支鏡頭就好，不用切換前後鏡頭：「啟動」＝產品剛放上桌、組裝中，「結束」＝做好的成品，「空桌・其他」＝沒有產品的畫面（空桌、手、地板、亂掃），「錯誤一」＝第 1 種組錯的整張成品。只負責出站（或進站）的手機也一樣，四種都要拍，模型才分得出來、不會亂掃就結束、顏色錯也不會放行。選好要拍哪一類，按住大按鈕連拍，拍好按「開始訓練」，再按「儲存模型」。"}</div>`;
-      ov.innerHTML = TR.zones.filter(x => (x.face || 1) === (TR.face || 1)).map(x => `<div class="zr${z && z.id === x.id ? " on" : ""}" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%"><span>${esc(x.name)}</span></div>`).join("");
+      ov.innerHTML = TR.zones.filter(x => (x.face || 1) === (TR.face || 1)).map(x => `<div class="zr${z && z.id === x.id ? " on" : ""}" style="left:${(S.flip ? 1 - x.x - x.w : x.x) * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%"><span>${esc(x.name)}</span></div>`).join("");
       bar.querySelectorAll("[data-zs]").forEach(b => b.onclick = () => tScope(b.dataset.zs || null));
       bar.querySelectorAll("[data-face]").forEach(b => b.onclick = () => {
         TR.face = +b.dataset.face;
