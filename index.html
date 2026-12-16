@@ -5349,8 +5349,8 @@ loadPreset(7);bomLoad();
       S.vm[key] ? vLoad(S.vm[key]) : def()
     }
     // ---- 訓練頁：選工站 → 開鏡頭 → 按住連拍 → 訓練 → 儲存 ----
-    const TDEF = [{ id: "start", name: "啟動" }, { id: "end", name: "結束" }, { id: "bg", name: "空桌・其他" }, { id: "err", name: "錯誤區" }];
-    // 整張模式錯誤子分類：舊「錯誤區」(id=err) 保留為未分類；新增的是錯誤一、錯誤二…(id=err+時間戳，永不重用)
+    const TDEF = [{ id: "start", name: "啟動" }, { id: "end", name: "結束" }, { id: "bg", name: "空桌・其他" }, { id: "err", name: "錯誤一" }];
+    // 整張模式錯誤分類：錯誤區(id=err) 直接就是錯誤一，舊照片原地保留；往下新增依序錯誤二、錯誤三…(id=err+時間戳，永不重用)
     const ERR_NUM = "一二三四五六七八九";
     const errName = n => "錯誤" + (n <= 10 ? (n === 10 ? "十" : ERR_NUM[n - 1]) : n < 20 ? "十" + ERR_NUM[n - 11] : ERR_NUM[Math.floor(n / 10) - 1] + "十" + (n % 10 ? ERR_NUM[n % 10 - 1] : ""));
     const errNoOf = c => c.errNo || (ERR_NUM.indexOf(String(c.name || "").replace(/^錯誤/, "")) + 1) || 0;
@@ -5359,7 +5359,7 @@ loadPreset(7);bomLoad();
     // 面相照片集：正確／每個錯誤子分類底下可一直新增（正確第一面…、錯誤一第一面…），
     // 只是管理用子集，訓練時合併回父分類，不會變成 24 個模型分類。編號刪除後不重用。
     const cnNum = n => n <= 10 ? (n === 10 ? "十" : ERR_NUM[n - 1]) : n < 20 ? "十" + ERR_NUM[n - 11] : ERR_NUM[Math.floor(n / 10) - 1] + "十" + (n % 10 ? ERR_NUM[n % 10 - 1] : "");
-    const hasFaces = c => !!c && (c.id === "end" || isErrSub(c));
+    const hasFaces = c => !!c && (c.id === "end" || c.id === "err" || isErrSub(c));
     const faceName = (c, n) => (c.id === "end" ? "正確" : c.name) + "第" + cnNum(n) + "面";
     const faceCnt = f => f.files.length + f.local.length;
     const clsOwnCnt = c => c.files.length + c.local.length;
@@ -5377,7 +5377,7 @@ loadPreset(7);bomLoad();
     function tGuide() {
       const d = $("#tsteps"), h = document.querySelector(".tholdh");
       if (h) h.textContent = TR.z ? "目前訓練這支椅腳的區域模型：分別拍正確顏色與錯誤顏色；每類至少 10 張，建議 30～50 張。" : "選要拍哪一類，按住大按鈕連拍，放開停止｜同一支鏡頭拍四種狀態，不用切換前後鏡頭";
-      if (d) d.innerHTML = `<summary class="mut">操作步驟（點開看）</summary>${TR.z ? `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>先把鏡頭固定在正式檢查時的位置，黃色框要完整包住這支椅腳，盡量不要框到旁邊桌面或其他椅腳。</li><li>椅腳顏色正確時，按住「正確區」連拍；再把這支椅腳換成錯誤顏色，按住「錯誤區」連拍。錯誤區要真的拍到錯誤顏色的椅腳，不是拍空桌。</li><li>正確區、錯誤區各至少 10 張，建議各 30～50 張；可稍微改變椅腳角度、位置與光線，但保持相機和檢查框不變。</li><li>按「開始訓練」，查看即時預測是否能分清正確／錯誤，再按「儲存模型」。</li><li>每支椅腳都要各自建立檢查區域與模型，例如左前、右前、左後、右後分別設定預期顏色。</li></ol>` : `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍四種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）；「拍「錯誤區」」＝以前拍的錯誤照片（未分類）；「結束」卡片按「＋ 新增面相照片集」加正確第一面到第四面；下面「錯誤分類」卡片按「＋ 新增錯誤分類」加錯誤一、錯誤二…，每個錯誤分類底下再加它自己的第一面到第四面照片集。每個面相約拍 10 張，訓練時自動合併回所屬分類，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先拍進「共用照片庫」的模組（例如背景庫），每一站勾選要用哪幾個庫就好，不用每站重拍；原本在本站按住大按鈕拍照片的方式照常可用</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol>`}`;
+      if (d) d.innerHTML = `<summary class="mut">操作步驟（點開看）</summary>${TR.z ? `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>先把鏡頭固定在正式檢查時的位置，黃色框要完整包住這支椅腳，盡量不要框到旁邊桌面或其他椅腳。</li><li>椅腳顏色正確時，按住「正確區」連拍；再把這支椅腳換成錯誤顏色，按住「錯誤區」連拍。錯誤區要真的拍到錯誤顏色的椅腳，不是拍空桌。</li><li>正確區、錯誤區各至少 10 張，建議各 30～50 張；可稍微改變椅腳角度、位置與光線，但保持相機和檢查框不變。</li><li>按「開始訓練」，查看即時預測是否能分清正確／錯誤，再按「儲存模型」。</li><li>每支椅腳都要各自建立檢查區域與模型，例如左前、右前、左後、右後分別設定預期顏色。</li></ol>` : `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍四種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）；「拍「錯誤一」」＝第 1 種組錯（以前錯誤區的舊照片都在這裡）；「結束」卡片按「＋ 新增面相照片集」加正確第一面到第四面；下面「錯誤分類」卡片按「＋ 新增錯誤分類」加錯誤二、錯誤三…，每個錯誤分類底下再加它自己的第一面到第四面照片集。每個面相約拍 10 張，訓練時自動合併回所屬分類，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先拍進「共用照片庫」的模組（例如背景庫），每一站勾選要用哪幾個庫就好，不用每站重拍；原本在本站按住大按鈕拍照片的方式照常可用</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol>`}`;
     }
     async function trainView(q) {
       const g = q.group || S.group, role = (q.camera === "entry" || q.camera === "exit") ? q.camera : "", fl = await flows(g, S.round).catch(() => []); let sts = stOf(fl); if (!sts.length) sts = Array.from({ length: 7 }, (_, i) => "ST0" + (i + 1));
@@ -5385,7 +5385,7 @@ loadPreset(7);bomLoad();
       TR = { g, st, role, B, P: B, z: null, zones: [], cls: [], up: 0, gen: (TR.gen || 0) + 1, m: null, importMode: "cropped", importBusy: false };
       $("#app").innerHTML = `<div class="card"><h2>AI 訓練 <span class="mut">${esc(g)}・模型會給這站的計時頁與雙鏡頭使用</span></h2>
       <div class="row"><label class="mut">工站 <select id="tst">${sts.map(s => `<option ${s === st ? "selected" : ""}>${s}</option>`).join("")}</select></label><label class="mut">鏡頭角色 <select id="tro"><option value="" ${!role ? "selected" : ""}>共用（A／B 都用，只訓練一次）</option><option value="entry" ${role === "entry" ? "selected" : ""}>鏡頭 A（進站）</option><option value="exit" ${role === "exit" ? "selected" : ""}>鏡頭 B（出站）</option></select></label><span id="tinfo" class="mut"></span></div>
-      <details id="tsteps" style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary>${TR.z ? `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>先把鏡頭固定在正式檢查時的位置，黃色框要完整包住這支椅腳，盡量不要框到旁邊桌面或其他椅腳。</li><li>椅腳顏色正確時，按住「正確區」連拍；再把這支椅腳換成錯誤顏色，按住「錯誤區」連拍。錯誤區要真的拍到錯誤顏色的椅腳，不是拍空桌。</li><li>正確區、錯誤區各至少 10 張，建議各 30～50 張；可稍微改變椅腳角度、位置與光線，但保持相機和檢查框不變。</li><li>按「開始訓練」，查看即時預測是否能分清正確／錯誤，再按「儲存模型」。</li><li>每支椅腳都要各自建立檢查區域與模型，例如左前、右前、左後、右後分別設定預期顏色。</li></ol>` : `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍四種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）；「拍「錯誤區」」＝以前拍的錯誤照片（未分類）；「結束」卡片按「＋ 新增面相照片集」加正確第一面到第四面；下面「錯誤分類」卡片按「＋ 新增錯誤分類」加錯誤一、錯誤二…，每個錯誤分類底下再加它自己的第一面到第四面照片集。每個面相約拍 10 張，訓練時自動合併回所屬分類，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先拍進「共用照片庫」的模組（例如背景庫），每一站勾選要用哪幾個庫就好，不用每站重拍；原本在本站按住大按鈕拍照片的方式照常可用</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol>`}</details></div>
+      <details id="tsteps" style="margin-top:6px"><summary class="mut">操作步驟（點開看）</summary>${TR.z ? `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>先把鏡頭固定在正式檢查時的位置，黃色框要完整包住這支椅腳，盡量不要框到旁邊桌面或其他椅腳。</li><li>椅腳顏色正確時，按住「正確區」連拍；再把這支椅腳換成錯誤顏色，按住「錯誤區」連拍。錯誤區要真的拍到錯誤顏色的椅腳，不是拍空桌。</li><li>正確區、錯誤區各至少 10 張，建議各 30～50 張；可稍微改變椅腳角度、位置與光線，但保持相機和檢查框不變。</li><li>按「開始訓練」，查看即時預測是否能分清正確／錯誤，再按「儲存模型」。</li><li>每支椅腳都要各自建立檢查區域與模型，例如左前、右前、左後、右後分別設定預期顏色。</li></ol>` : `<ol class="mut" style="margin:8px 0 0;padding-left:20px"><li>把手機架在比賽時的位置（之後不要再移動）</li><li>手機架好後不用再動、<b>不用切換前後鏡頭</b>：用同一支鏡頭拍四種狀態。「拍「啟動」」＝產品剛放上、組裝中；「拍「結束」」＝擺好成品；「拍「空桌・其他」」＝空桌、手、地板、隨便掃的畫面（沒拍這類，亂掃會被誤判成結束）；「拍「錯誤一」」＝第 1 種組錯（以前錯誤區的舊照片都在這裡）；「結束」卡片按「＋ 新增面相照片集」加正確第一面到第四面；下面「錯誤分類」卡片按「＋ 新增錯誤分類」加錯誤二、錯誤三…，每個錯誤分類底下再加它自己的第一面到第四面照片集。每個面相約拍 10 張，訓練時自動合併回所屬分類，邊拍邊稍微移動產品，三類背景要一樣，模型才學椅子不學背景</li><li>背景、空桌、零件籃這種各站都一樣的畫面，可以先拍進「共用照片庫」的模組（例如背景庫），每一站勾選要用哪幾個庫就好，不用每站重拍；原本在本站按住大按鈕拍照片的方式照常可用</li><li>按「開始訓練」，等 1～2 分鐘</li><li>在鏡頭前試試看準不準，不準就補拍再訓練</li><li>選擇「進站／出站鏡頭」後，兩種視角會各自保存模型；按「儲存模型」即可供對應手機使用</li></ol>`}</details></div>
       <div class="card"><div id="tzbar" class="row" style="margin-bottom:10px"></div><div class="tsw"><div class="tvw"><div class="tvbox"><video id="tv" playsinline muted></video><div id="tzl" class="tzl"></div><div id="tcnt" class="tcnt"></div></div>${camBar()}</div><div class="tside"><div id="tcolp"></div><div class="mut tholdh" style="margin-bottom:6px">${TR.z ? "目前訓練這支椅腳的區域模型：分別拍正確顏色與錯誤顏色；每類至少 10 張，建議 30～50 張。" : "選要拍哪一類，按住大按鈕連拍，放開停止｜同一支鏡頭拍四種狀態，不用切換前後鏡頭"}</div><div id="tbtns" class="tbtns"></div><div id="ttot" class="ttot"></div></div></div><p id="tlive" class="vl"></p></div>
       <div id="tcls"><p class="mut">讀取照片中…</p></div>
       <div class="card" id="tshr"></div>
@@ -5415,9 +5415,9 @@ loadPreset(7);bomLoad();
       TR.z = z; TR.P = z ? `${TR.B}/z_${z.id}` : TR.B; TR.m = null; TR.live = 0; TR.cls = []; TR.sel = null; TR.selFace = null; tGuide();
       $("#tsave").disabled = 1; $("#tprog").textContent = ""; $("#tlive").textContent = ""; tZones(); $("#tcls").innerHTML = '<p class="mut">讀取照片中…</p>';
       const cj = await stJSON(TR.P + "/classes.json"); if (g !== TR.gen || TR.z !== z) return; let base = cj && Array.isArray(cj.cls) ? cj.cls : (z ? ZDEF : TDEF);
-      TR.nextErrNo = z ? 0 : Math.max(+(cj && cj.nextErrNo) || 0, ...base.filter(isErrSub).map(c => errNoOf(c) + 1), 1);
+      TR.nextErrNo = z ? 0 : Math.max(+(cj && cj.nextErrNo) || 0, ...base.filter(isErrSub).map(c => errNoOf(c) + 1), 2);
       if (!z) {
-        // 整體模型：啟動／結束／空桌・其他／錯誤區（舊照片未分類）＋錯誤一、錯誤二…子分類。舊類別依種類併入，照片不丟。
+        // 整體模型：啟動／結束／空桌・其他／錯誤一（原錯誤區，舊照片原地保留）＋錯誤二、錯誤三…。舊類別依種類併入，照片不丟。
         const faceIds = base.flatMap(c => hasFaces(c) && Array.isArray(c.faces) ? c.faces.map(f => f.id) : []);
         const ids = [...new Set([...base.map(c => c.id), ...TDEF.map(c => c.id), ...faceIds])], lists = {};
         await Promise.all(ids.map(async id => { lists[id] = (await stList(`${TR.P}/${id}`).catch(() => [])).map(x => `${TR.P}/${id}/${x.name}`) }));
@@ -5429,11 +5429,16 @@ loadPreset(7);bomLoad();
           const faces = (Array.isArray(src.faces) ? src.faces : []).filter(f => f && f.id).map(f => ({ id: f.id, name: f.name || faceName(c, f.no || 1), no: f.no || 0, files: lists[f.id] || [], local: [] }));
           return { ...c, faces, nextFaceNo: Math.max(+(src.nextFaceNo) || 0, ...faces.map(f => (f.no || 0) + 1), 1) };
         };
-        TR.cls = TDEF.map(c => c.id === "err"
-          ? { ...c, files: [...new Set([...(lists.err || []), ...base.filter(x => /^\s*錯誤區/.test(x.name) && x.id !== "err" && !isErrSub(x)).flatMap(x => lists[x.id] || [])])], local: [] }
-          : withFaces({ ...c, files: [...new Set([...(lists[c.id] || []), ...byKind(vKind(c.name))])], local: [] }));
-        // 錯誤一、錯誤二…各自保留成獨立類別（照片在各自資料夾），不併回錯誤區
-        base.filter(c => isErrSub(c) && !TDEF.some(d => d.id === c.id)).sort((a, b) => errNoOf(a) - errNoOf(b)).forEach(c => TR.cls.push(withFaces({ id: c.id, name: c.name, errNo: errNoOf(c) || undefined, files: lists[c.id] || [], local: [] })));
+        const sub1 = base.find(c => isErrSub(c) && errNoOf(c) === 1);
+        TR.cls = TDEF.map(c => {
+          if (c.id !== "err") return withFaces({ ...c, files: [...new Set([...(lists[c.id] || []), ...byKind(vKind(c.name))])], local: [] });
+          const ec = withFaces({ ...c, errNo: 1, files: [...new Set([...(lists.err || []), ...(sub1 ? lists[sub1.id] || [] : []), ...base.filter(x => /^\s*錯誤區/.test(x.name) && x.id !== "err" && !isErrSub(x)).flatMap(x => lists[x.id] || [])])], local: [] });
+          if (sub1 && Array.isArray(sub1.faces)) sub1.faces.filter(f => f && f.id && !ec.faces.some(x => x.id === f.id)).forEach(f => ec.faces.push({ id: f.id, name: f.name || faceName(ec, f.no || 1), no: f.no || 0, files: lists[f.id] || [], local: [] }));
+          ec.nextFaceNo = Math.max(ec.nextFaceNo || 1, ...ec.faces.map(f => (f.no || 0) + 1));
+          return ec;
+        });
+        // 錯誤二、錯誤三…各自保留成獨立類別（照片在各自資料夾）
+        base.filter(c => isErrSub(c) && errNoOf(c) !== 1 && !TDEF.some(d => d.id === c.id)).sort((a, b) => errNoOf(a) - errNoOf(b)).forEach(c => TR.cls.push(withFaces({ id: c.id, name: c.name, errNo: errNoOf(c) || undefined, files: lists[c.id] || [], local: [] })));
         base.filter(c => vKind(c.name) === "ng" && !/^\s*錯誤/.test(c.name) && !isErrSub(c) && !TDEF.some(d => d.id === c.id)).forEach(c => TR.cls.push({ ...c, files: lists[c.id] || [], local: [] }));
         tSaveCls();
       } else {
@@ -5657,7 +5662,7 @@ loadPreset(7);bomLoad();
       const importPanel = TR.z ? `<div class="card" style="border:1px solid var(--pri)"><h2>匯入既有椅腳照片</h2><p class="mut" style="margin:0 0 8px">先選擇照片格式，再到下方「正確區」或「錯誤區」按「匯入照片」。可一次多選，不必重新用相機拍攝。</p><label class="mut" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">照片格式 <select id="tImportMode"><option value="cropped" ${TR.importMode !== "full" ? "selected" : ""}>已裁切好的椅腳特寫（直接匯入）</option><option value="full" ${TR.importMode === "full" ? "selected" : ""}>整張相機畫面（依目前黃色框自動裁切）</option></select></label><p class="mut" style="font-size:12px;margin:6px 0 0">匯入後會自動轉成模型使用的 224×224 JPG，存入目前工站／椅腳區域的雲端照片資料夾。每張限制 20 MB。若選整張畫面，原照片的視角與黃色框設定應一致。</p><p id="tImportStatus" class="mut" style="margin:8px 0 0">目前區域：${esc(TR.z.name)}；選擇照片後會存入對應類別。</p></div>` : `<div class="card"><h2>匯入既有訓練照片</h2><p class="mut" style="margin:0">可在每個類別下方匯入多張 JPG、PNG 或 WEBP，照片會同步到雲端；匯入後請重新訓練並儲存模型。</p><p id="tImportStatus" class="mut" style="margin:8px 0 0"></p></div>`;
       el.innerHTML = importPanel + TR.cls.map((c, i) => {
         const k = vKind(c.name), own = clsOwnCnt(c), faces = !TR.z && hasFaces(c) ? (c.faces || []) : [], faceN = faces.reduce((s, f) => s + faceCnt(f), 0), lib = TR.z ? 0 : tLibCountFor(c.id), n = own + faceN + lib, th = [...c.files.map(p => ({ p, u: stURL(p) })), ...c.local].reverse().slice(0, 12);
-        const sampleHint = TR.z ? (c.id === "ngcolor" ? ZHINT.colorNg : k === "ok" ? ZHINT.ok : ZHINT.ng) : c.id === "err" ? "舊的錯誤照片都留在這裡（未分類），不會不見。可以保留一起訓練；如果裡面混了好幾種組錯，建議清除後改拍到下面分開的錯誤一、錯誤二…，模型才分得出是哪一種組錯。出站認出任一錯誤分類都會記不良品。" : isErrSub(c) ? `第 ${errNoOf(c)} 種組錯的整張成品：按下面「＋ 新增面相照片集」加「${esc(c.name)}第一面、第二面…」，四個面各拍一集（每面約 10 張），訓練時四集自動合併成「${esc(c.name)}」一個類別。直接拍在這一類的舊照片算未分面，照常一起訓練。出站認出「${esc(c.name)}」一樣直接記不良品。` : c.id === "end" ? "做好的成品：按下面「＋ 新增面相照片集」加「正確第一面、第二面…」，四個面各拍一集（每面約 10 張），訓練時四集自動合併成「結束」一個類別。直接拍在這一類的舊照片算未分面，照常一起訓練。" : THINT[k];
+        const sampleHint = TR.z ? (c.id === "ngcolor" ? ZHINT.colorNg : k === "ok" ? ZHINT.ok : ZHINT.ng) : isErrCls(c) ? `第 ${errNoOf(c)} 種組錯的整張成品：按下面「＋ 新增面相照片集」加「${esc(c.name)}第一面、第二面…」，四個面各拍一集（每面約 10 張），訓練時四集自動合併成「${esc(c.name)}」一個類別。直接拍在這一類的舊照片算未分面，照常一起訓練。出站認出「${esc(c.name)}」一樣直接記不良品。` : c.id === "end" ? "做好的成品：按下面「＋ 新增面相照片集」加「正確第一面、第二面…」，四個面各拍一集（每面約 10 張），訓練時四集自動合併成「結束」一個類別。直接拍在這一類的舊照片算未分面，照常一起訓練。" : THINT[k];
         const sampleBadge = TR.z ? `<span class="fs-badge" style="background:${k === "ok" ? "var(--ok2)" : "var(--bad2)"};color:${k === "ok" ? "var(--ok)" : "var(--bad)"}">${k === "ok" ? "正確樣本區" : "錯誤樣本區"}</span>` : "";
         const breakdown = faces.length || lib ? `（未分面 ${own}${faces.map(f => `・${esc(f.name)} ${faceCnt(f)}`).join("")}${lib ? `・共用庫 ${lib}` : ""}）` : "";
         const faceCards = faces.map((f, fi) => {
@@ -5670,7 +5675,7 @@ loadPreset(7);bomLoad();
         <p class="mut" style="margin:0 0 8px">${sampleHint}</p>${!TR.z && hasFaces(c) ? `<div class="row" style="margin:0 0 8px"><button data-fadd="${i}">＋ 新增面相照片集（${esc(faceName(c, c.nextFaceNo || 1))}）</button></div>` : ""}${faces.length ? '<div class="mut" style="font-size:13px;margin-bottom:4px">未分面照片（直接拍在這一類的舊照片，照常訓練）：</div>' : ""}<div class="thumbs" id="tth${i}">${th.map(tTh).join("")}</div>${own > 12 ? `<div class="mut" style="font-size:12px;margin-top:4px">顯示最新 12 張，共 ${own} 張。點照片上的 ✕ 可以刪除那一張。</div>` : own ? `<div class="mut" style="font-size:12px;margin-top:4px">點照片上的 ✕ 可以刪除那一張。</div>` : ""}
         ${faceCards}
         <div class="row" style="margin-top:10px">${!TR.z && hasFaces(c) ? `<button data-fadd="${i}">＋ 新增面相照片集（${esc(faceName(c, c.nextFaceNo || 1))}）</button>` : ""}<label class="btn ghost" style="display:inline-flex;align-items:center;gap:6px">匯入照片${faces.length ? "（未分面）" : ""}<input type="file" accept="image/*" multiple data-import="${i}" hidden></label><button class="ghost" data-x="${i}">${faces.length ? "清除未分面照片" : "清除這類全部照片"}</button>${!TR.z && (c.id.startsWith("ng") || isErrSub(c)) ? `<button class="ghost" data-rm="${i}">刪除這個分類</button>` : ""}</div></div>`
-      }).join("") + (TR.z ? "" : `<div class="card" style="border:1px dashed var(--bad)"><h2>錯誤分類</h2><p class="mut" style="margin:0 0 8px">四支不同顏色椅腳共有 5 種組錯。每按一次新增一個分類（錯誤一、錯誤二…）；每個分類底下再按「＋ 新增面相照片集」加第一面、第二面…，四面各拍一集，訓練時合併回該分類。正確組法一樣：在「結束」底下加正確第一面到第四面。分類與照片集都存在這個工站／鏡頭角色底下，重新整理還在，不會串到別站。</p><button id="tAddErr">＋ 新增錯誤分類（${esc(errName(TR.nextErrNo || 1))}）</button></div>`);
+      }).join("") + (TR.z ? "" : `<div class="card" style="border:1px dashed var(--bad)"><h2>錯誤分類</h2><p class="mut" style="margin:0 0 8px">四支不同顏色椅腳共有 5 種組錯，上面已經有錯誤一。每按一次往下新增一個分類（錯誤二、錯誤三…）；每個分類底下再按「＋ 新增面相照片集」加第一面、第二面…，四面各拍一集，訓練時合併回該分類。正確組法一樣：在「結束」底下加正確第一面到第四面。分類與照片集都存在這個工站／鏡頭角色底下，重新整理還在，不會串到別站。</p><button id="tAddErr">＋ 新增錯誤分類（${esc(errName(TR.nextErrNo || 1))}）</button></div>`);
       const bx = $("#tbtns"); if (bx) {
         if (TR.z) {
           bx.innerHTML = TR.cls.map((c, i) => `<button class="hold k-${vKind(c.name)}" data-c="${i}"><span>${""} ${esc(c.name)}</span><b id="tb${i}">${c.files.length + c.local.length}</b></button>`).join("");
@@ -5786,7 +5791,7 @@ loadPreset(7);bomLoad();
       if (TR.z) { const required = ZDEF.map(d => TR.cls.find(c => c.id === d.id)); const missing = required.find(c => !c || cnt(c) < 10); if (missing) return toast(`椅腳區「${TR.z.name}」的「${missing ? missing.name : "正確／錯誤區"}」目前少於 10 張；舊照片已先沿用，不足的那一類才需要補拍。`) }
       if (use.length < 2) return toast(TR.z ? "椅腳區要同時有「正確區」和「錯誤區」照片，模型才分得出顏色差異" : "啟動、結束、空桌・其他、錯誤區都要有照片，模型才分得出來（同一支鏡頭拍就好，不用切換前後鏡頭）"); const few = use.filter(c => cnt(c) < 10); if (few.length) return toast(`「${few[0].name}」照片太少（至少 10 張）`);
       const errTotal = TR.cls.filter(isErrCls).reduce((sum, c) => sum + cnt(c), 0);
-      if (!TR.z && errTotal < 10 && !confirm("還沒拍錯誤分類（錯誤區／錯誤一／錯誤二…加起來太少）：椅腳顏色裝錯的成品，模型會分不出來，可能被當成「結束」良品放行。\n\n按「確定」先訓練，按「取消」回去補拍（真的換錯椅腳顏色，整張拍）。")) return;
+      if (!TR.z && errTotal < 10 && !confirm("還沒拍錯誤分類（錯誤一／錯誤二…加起來太少）：椅腳顏色裝錯的成品，模型會分不出來，可能被當成「結束」良品放行。\n\n按「確定」先訓練，按「取消」回去補拍（真的換錯椅腳顏色，整張拍）。")) return;
       const bgCls = TR.cls.find(c => vKind(c.name) === "bg");
       if (!TR.z && (!bgCls || cnt(bgCls) < 10) && !confirm("還沒拍「空桌・其他」（或太少）：鏡頭亂掃到地板、空桌時很容易被誤判成「結束」直接完工。\n\n按「確定」先訓練，按「取消」回去補拍空桌・其他。")) return;
       btn.disabled = 1; $("#tsave").disabled = 1; TR.live = 0; try {
