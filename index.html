@@ -4937,6 +4937,7 @@ loadPreset(7);bomLoad();
       return false;
     }
     async function camStream(extra = {}) {
+      extra = { width: { ideal: 1280 }, height: { ideal: 720 }, ...extra };
       const want = S.cam;
       try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, ...extra }, audio: false }); await camApplyZoom(st); return st } catch { }
       try {
@@ -5287,6 +5288,8 @@ loadPreset(7);bomLoad();
       }
       if (k === "bg" && stable(3)) T.dualNeedClear = false;
       if (k !== "ok" && k !== "work" && k !== "ng" && stable(3)) T.dualNeedClear = false;
+      const ngCorners = (V.zoneLast || []).filter(z => z.k === "ng").length;
+      if (ngCorners >= 2) return `⚠ 組錯：${ngCorners} 個角顏色對不上，不能完工、不能繼續計時。請把椅腳重組正確，框全變綠後才會放行。`;
       if (T.dualSession && !T.dualNeedClear && (k === "ok" || k === "ng") && a.p >= .9 && stable(Math.max(3, Math.ceil((S.vend || 1.5) / .35)))) await dualFinishSession();
       return T.dualSession ? `追蹤 ${T.dualSession.product_id}；鏡頭 B 看到「結束」就結束計時。` : `等待前站交接／進站鏡頭開工；目前沒有待完工產品。`;
     }
@@ -5317,6 +5320,7 @@ loadPreset(7);bomLoad();
       if ($("#dualManualStart")) $("#dualManualStart").onclick = async () => { const b = $("#dualManualStart"); if (b.disabled) return; b.disabled = true; await dualStartSession(Date.now(), "BUTTON_START"); await dualPollSession(); if (!T.dualSession) b.disabled = false; };
       if ($("#dualManualFinish")) $("#dualManualFinish").onclick = () => { if (confirm("確定現在手動完工？系統會立即拍攝並執行 AI 品檢；若無法取得模型，會標記需人工覆核。")) dualFinishSession(true) };
       await dualPollSession(); rtListen(() => dualPollSession()); vInit(q);
+      $("#dualCamStart").click(); // 預設自動開啟鏡頭與影像辨識
     }
     // ---- 出站鏡頭即時正確率：椅腳顏色檢查（有設定檢查區域才算）＋ AI 辨識信心 ----
     let dualAccLast = 0, dualAccBusy = 0;
@@ -5328,8 +5332,8 @@ loadPreset(7);bomLoad();
       try {
         const zr = await vZJudge(); vRenderZoneOverlay(zr);
         if (!zr.length) { el.innerHTML = `<div style="font-size:15px">AI 辨識：${vTxt(a)}</div><div class="mut" style="margin-top:6px">尚未設定椅腳檢查區域。到「AI 訓練」新增每支椅腳的區域，只拍正確區，錯誤樣本系統自動用其他椅腳的正確照片。</div>`; return }
-        const good = zr.filter(z => z.k === "ok").length, review = zr.filter(z => z.k === "review").length, pct = Math.round(good / zr.length * 100);
-        el.innerHTML = `<div style="font-size:38px;font-weight:800;line-height:1.1;color:var(--${pct === 100 && !review ? "ok" : pct >= 50 ? "warn" : "bad"})">${pct}%</div><div style="font-size:15px">椅腳檢查：${zr.length} 區中 ${good} 區通過${review ? `，${review} 區需覆核` : ""}</div>${zr.map(z => `<div class="mut" style="font-size:14px">${z.k === "ok" ? "✓" : z.k === "review" ? "?" : "✕"} ${esc(z.name)}：${esc(z.c)}${z.method === "ai" ? `（${Math.round(z.p * 100)}%）` : ""}</div>`).join("")}<div class="mut" style="margin-top:6px;font-size:13px">AI 辨識：${vTxt(a)}</div>`;
+        const good = zr.filter(z => z.k === "ok").length, review = zr.filter(z => z.k === "review").length, ngN = zr.filter(z => z.k === "ng").length, pct = Math.round(good / zr.length * 100);
+        el.innerHTML = `<div style="font-size:38px;font-weight:800;line-height:1.1;color:var(--${pct === 100 && !review ? "ok" : pct >= 50 ? "warn" : "bad"})">${pct}%</div><div style="font-size:15px">椅腳檢查：${zr.length} 區中 ${good} 區通過${review ? `，${review} 區需覆核` : ""}</div>${zr.map(z => `<div class="mut" style="font-size:14px">${z.k === "ok" ? "✓" : z.k === "review" ? "?" : "✕"} ${esc(z.name)}：${esc(z.c)}${z.method === "ai" ? `（${Math.round(z.p * 100)}%）` : ""}</div>`).join("")}${ngN >= 2 ? `<div style="color:var(--bad);font-weight:800;margin-top:6px">⚠ 組錯：${ngN} 個角對不上，不能完工、不能繼續計時，請重組椅腳</div>` : ""}<div class="mut" style="margin-top:6px;font-size:13px">AI 辨識：${vTxt(a)}</div>`;
       } catch (e) { }
       finally { dualAccBusy = 0 }
     }
@@ -5433,7 +5437,7 @@ loadPreset(7);bomLoad();
       <div class="card" id="ttrc"><h2>訓練與儲存</h2><div class="row"><button id="ttrain">開始訓練</button><button id="tsave" disabled>儲存模型（給計時頁用）</button><button id="tzall">全部椅腳一起訓練並儲存</button></div><p class="mut" style="margin:6px 0 0">椅腳區域不用一支一支按：四個角都拍好正確區後，按「全部椅腳一起訓練並儲存」，錯誤樣本自動用其他椅腳的正確照片。</p><div id="tprog" class="mut" style="margin-top:8px"></div></div>`;
       $("#tst").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(e.target.value)}${role ? `&camera=${role}` : ""}` };
       $("#tro").onchange = e => { location.hash = `#/train?group=${encodeURIComponent(g)}&station=${encodeURIComponent(st)}${e.target.value ? `&camera=${e.target.value}` : ""}` };
-      const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream({ width: { ideal: 640 }, height: { ideal: 640 } }); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
+      const tCam = async () => { if (TR.s) { TR.s.getTracks().forEach(t => t.stop()); TR.s = null } try { TR.s = await camStream(); $("#tv").srcObject = TR.s; await $("#tv").play() } catch { toast("相機無法啟動，請允許相機權限（網址要是 https）") } }; await tCam(); camBind(tCam);
       document.querySelectorAll("[data-cam]").forEach(b => b.addEventListener("click", () => setTimeout(() => { TR.sel = tCamIdx(); tOneBtn() }, 50)));
       const zj = await stJSON(B + "/zones.json"); TR.zones = (zj && zj.zones) || []; TR.faceCount = Math.max(+(zj && zj.faceCount) || 0, ...TR.zones.map(x => x.face || 1), 1); TR.face = 1; if (zj && zj.cam) { S.zoom = zj.cam.zoom || S.zoom; S.flip = !!zj.cam.flip; document.body.classList.toggle("vflip", S.flip); save(); if (TR.s) camApplyZoom(TR.s) } await tScope(null); tLibLoad();
       $("#tadd").onclick = async () => {
@@ -5526,8 +5530,14 @@ loadPreset(7);bomLoad();
       });
       $("#tzfaceadd").onclick = async () => {
         TR.faceCount = Math.max(TR.faceCount || 1, ...TR.zones.map(x => x.face || 1)) + 1;
-        TR.face = TR.faceCount; TR.z = null; await tSaveZones(); tZones();
-        toast(`已新增正確第${cnNum(TR.face)}面，把椅子轉到這一面，按「＋ 新增角」框四個角`);
+        TR.face = TR.faceCount;
+        const src = TR.zones.filter(x => (x.face || 1) === 1);
+        const names = src.length ? src.map(x => x.name) : ["左前椅腳", "右前椅腳", "左後椅腳", "右後椅腳"];
+        const boxes = src.length ? src : [{ x: .06, y: .3, w: .16, h: .55 }, { x: .3, y: .3, w: .16, h: .55 }, { x: .56, y: .3, w: .16, h: .55 }, { x: .8, y: .3, w: .16, h: .55 }];
+        boxes.forEach((b, i) => TR.zones.push({ id: Date.now().toString(36) + i, name: names[i], face: TR.face, mode: "ai", x: b.x, y: b.y, w: b.w, h: b.h }));
+        await tSaveZones();
+        toast(`已新增正確第${cnNum(TR.face)}面，四個角已建好。把椅子轉到這一面，逐角拍正確區顏色`);
+        tScope(TR.zones.find(x => x.face === TR.face).id);
       };
       $("#tzadd").onclick = () => {
         const face = TR.face || 1;
